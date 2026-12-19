@@ -1,0 +1,150 @@
+// Package render draws a keyboard, layout, and overlays as SVG.
+package render
+
+import (
+	"fmt"
+	"html"
+	"strings"
+	"unicode/utf8"
+
+	"workman-tools/keyimage/internal/keyboard"
+	"workman-tools/keyimage/internal/layout"
+	"workman-tools/keyimage/internal/overlay"
+)
+
+// Theme controls colors, sizes, and font.
+type Theme struct {
+	Font       string
+	Unit       float64
+	KeyFill    string
+	ModFill    string
+	Stroke     string
+	LabelColor string
+	ShiftColor string
+	ModColor   string
+}
+
+// DefaultTheme matches the workman_layout.svg style with a cross-platform (macOS, Windows, Ubuntu) system font stack.
+func DefaultTheme() Theme {
+	return Theme{
+		Font:       `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, "Segoe UI", Ubuntu, "Liberation Sans", Arial, sans-serif`,
+		Unit:       60,
+		KeyFill:    "#ffffff",
+		ModFill:    "#e4e7ec",
+		Stroke:     "#b9bfca",
+		LabelColor: "#1f2430",
+		ShiftColor: "#6b7280",
+		ModColor:   "#4b5563",
+	}
+}
+
+const pad = 1.0
+
+func esc(s string) string { return html.EscapeString(s) }
+
+// SVG renders the keyboard with labels from lay and decorations from ov (may be nil).
+func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme) string {
+	if lay.Font != "" && th.Font == DefaultTheme().Font {
+		th.Font = lay.Font
+	}
+	u := th.Unit
+	w := kb.Width*u + 2*pad
+	h := kb.Height*u + 2*pad
+
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" font-family="%s">`+"\n", w, h, esc(th.Font))
+	b.WriteString("<g>\n")
+	fmt.Fprintf(&b, "<style>.k{fill:%s;stroke:%s;stroke-width:1.2}.m{fill:%s;stroke:%s}.l{fill:%s;font-size:22px;font-weight:600}.s{fill:%s;font-size:15px;font-weight:500}.t{fill:%s;font-size:22px;font-weight:400}</style>\n",
+		th.KeyFill, th.Stroke, th.ModFill, th.Stroke, th.LabelColor, th.ShiftColor, th.ModColor)
+
+	decor := func(k keyboard.Key) *overlay.Decor {
+		if ov == nil {
+			return nil
+		}
+		return ov.Keys[k.ID]
+	}
+
+	// Pass 1: key backgrounds.
+	for _, k := range kb.Keys {
+		x, y := pad+k.X*u, pad+k.Y*u
+		class := "k"
+		if k.Mod {
+			class = "k m"
+		}
+		style := ""
+		if dec := decor(k); dec != nil && dec.Fill != "" {
+			style = fmt.Sprintf(` style="fill:%s"`, dec.Fill)
+		}
+		fmt.Fprintf(&b, `<rect class="%s"%s x="%g" y="%g" width="%g" height="%g" rx="0"/>`+"\n", class, style, x, y, k.W*u, k.H*u)
+	}
+
+	// Pass 2: contour bands, clipped to the keyboard.
+	if ov != nil && len(ov.Heatmap) > 0 {
+		fmt.Fprintf(&b, `<defs><clipPath id="kbd"><rect x="%g" y="%g" width="%g" height="%g"/></clipPath></defs>`+"\n", pad, pad, kb.Width*u, kb.Height*u)
+		b.WriteString(`<g clip-path="url(#kbd)">` + "\n")
+		for _, layer := range ov.Heatmap {
+			writeHeatmap(&b, kb, layer, u)
+		}
+		b.WriteString("</g>\n")
+	}
+
+	// Pass 2b: custom key outlines, drawn above all backgrounds (and heatmaps) so
+	// neighboring keys' default strokes don't cover their bottom/right edges.
+	for _, k := range kb.Keys {
+		if dec := decor(k); dec != nil && dec.Stroke != "" {
+			fmt.Fprintf(&b, `<rect x="%g" y="%g" width="%g" height="%g" rx="0" style="fill:none;stroke:%s;stroke-width:1.2"/>`+"\n", pad+k.X*u, pad+k.Y*u, k.W*u, k.H*u, dec.Stroke)
+		}
+	}
+
+	// Pass 3: labels.
+	for _, k := range kb.Keys {
+		x, y := pad+k.X*u, pad+k.Y*u
+		kw, kh := k.W*u, k.H*u
+		cx := x + kw/2
+		base, shift, tClass := label(k, lay)
+		switch {
+		case base == "":
+		case shift != "":
+			fmt.Fprintf(&b, `<text class="s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", cx, y+23, esc(shift))
+			fmt.Fprintf(&b, `<text class="%s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", tClass, cx, y+46, esc(base))
+		default:
+			fmt.Fprintf(&b, `<text class="%s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", tClass, cx, y+kh/2+8, esc(base))
+		}
+	}
+
+	// Pass 4: subtle tactile bumps on the home-row index keys (F and J).
+	for _, k := range kb.Keys {
+		if k.ID != "KeyF" && k.ID != "KeyJ" {
+			continue
+		}
+		fmt.Fprintf(&b, `<rect x="%g" y="%g" width="14" height="2.5" rx="1.25" style="fill:%s;opacity:0.55"/>`+"\n",
+			pad+k.X*u+k.W*u/2-7, pad+k.Y*u+k.H*u-11, th.Stroke)
+	}
+
+	b.WriteString("</g>\n</svg>\n")
+	return b.String()
+}
+
+// label picks the text and class for a key. Modifier keys use symbols first.
+func label(k keyboard.Key, lay *layout.Layout) (base, shift, class string) {
+	if k.Mod {
+		if s, ok := lay.Symbols[k.ID]; ok {
+			return s, "", "t"
+		}
+		if l, ok := lay.Keys[k.ID]; ok {
+			return l.Base, l.Shift, "t"
+		}
+		return "", "", "t"
+	}
+	if l, ok := lay.Keys[k.ID]; ok {
+		base, shift = l.Base, l.Shift
+		if shift == "" && utf8.RuneCountInString(base) == 1 {
+			base = strings.ToUpper(base)
+		}
+		return base, shift, "l"
+	}
+	if s, ok := lay.Symbols[k.ID]; ok {
+		return s, "", "t"
+	}
+	return "", "", "l"
+}
