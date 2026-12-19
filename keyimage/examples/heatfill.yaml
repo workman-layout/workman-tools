@@ -1,0 +1,18 @@
+# Demo heatfill.
+name: heatfill
+type: heatfill
+gradient: ["#ffffff", "#fde68a", "#ef4444"]
+stroke: "#000000"
+values:
+  KeyA: 8
+  KeyS: 7
+  KeyD: 9
+  KeyF: 9
+  KeyG: 5
+  KeyH: 10
+  KeyJ: 9
+  KeyK: 8
+  KeyL: 7
+  KeyE: 10
+  KeyT: 6
+  KeyI: 4
