@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"workman-tools/keyimage/internal/keyboard"
-	"workman-tools/keyimage/internal/layout"
-	"workman-tools/keyimage/internal/overlay"
-	"workman-tools/keyimage/internal/render"
+	"github.com/workman-layout/workman-tools/keyimage/internal/keyboard"
+	"github.com/workman-layout/workman-tools/keyimage/internal/layout"
+	"github.com/workman-layout/workman-tools/keyimage/internal/overlay"
+	"github.com/workman-layout/workman-tools/keyimage/internal/render"
 )
 
 type multi []string

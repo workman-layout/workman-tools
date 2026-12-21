@@ -1,7 +1,7 @@
 # Render every layout on every keyboard, plus example overlays, into out/ for inspection.
 KEYIMAGE := bin/keyimage
 
-.PHONY: all build clean
+.PHONY: all build clean docs
 all: build
 	$(KEYIMAGE) -keyboard ansi -layout colemak -o out/ansi-colemak.svg
 	$(KEYIMAGE) -keyboard ansi -layout dvorak -o out/ansi-dvorak.svg
@@ -16,6 +16,10 @@ all: build
 	$(KEYIMAGE) -keyboard ansi -layout workman -overlay keyimage/examples/rainbow.yaml -o out/workman-rainbow.svg
 	$(KEYIMAGE) -keyboard ansi -layout workman -overlay keyimage/examples/heatmap.yaml -o out/workman-heatmap.svg
 	$(KEYIMAGE) -keyboard ansi -layout workman -overlay keyimage/examples/heatfill.yaml -o out/workman-heatfill.svg
+
+docs: build
+	@mkdir -p docs
+	$(KEYIMAGE) -keyboard ansi -layout workman -o docs/workman.svg
 
 build:
 	@mkdir -p bin out

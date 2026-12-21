@@ -1,4 +1,4 @@
-module workman-tools
+module github.com/workman-layout/workman-tools
 
 go 1.27.5
 
