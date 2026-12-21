@@ -71,11 +71,7 @@ func run() error {
 		if err != nil {
 			return "", err
 		}
-		t := th
-		if *font == "" && lay.Font != "" {
-			t.Font = lay.Font
-		}
-		return render.SVG(kb, lay, res, t), nil
+		return render.SVG(kb, lay, res, th), nil
 	}
 
 	if *layName == "" {
