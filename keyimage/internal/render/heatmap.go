@@ -5,8 +5,8 @@ import (
 	"math"
 	"strings"
 
-	"workman-tools/keyimage/internal/keyboard"
-	"workman-tools/keyimage/internal/overlay"
+	"github.com/workman-layout/workman-tools/keyimage/internal/keyboard"
+	"github.com/workman-layout/workman-tools/keyimage/internal/overlay"
 )
 
 // Heatmap levels of the summed intensity field. Each level is drawn as a filled,

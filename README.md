@@ -12,6 +12,8 @@ Renders keyboard layout images as SVG.
 - Layouts: `colemak`, `dvorak`, `qwerty`, `workman`, `workman-p`
 - Overlays (YAML, repeatable): `fill` (color keys), `heatmap` (contour bands), and `heatfill` (fill keys by gradient value). See `keyimage/examples/`.
 
+![Workman layout](docs/workman.svg)
+
 Build and run:
 
 ```sh
@@ -24,3 +26,5 @@ bin/keyimage -keyboard ansi -layout workman -overlay keyimage/examples/heatmap.y
 Flags: `-keyboard`, `-layout` (required), `-overlay`, `-font`, `-o` (default: stdout), `-list`.
 
 Run `make` to render every layout and example overlay into `out/`.
+
+Run `make docs` to regenerate the README image in `docs/`.
