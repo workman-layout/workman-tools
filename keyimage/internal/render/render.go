@@ -44,9 +44,6 @@ func esc(s string) string { return html.EscapeString(s) }
 
 // SVG renders the keyboard with labels from lay and decorations from ov (may be nil).
 func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme) string {
-	if lay.Font != "" && th.Font == DefaultTheme().Font {
-		th.Font = lay.Font
-	}
 	u := th.Unit
 	w := kb.Width*u + 2*pad
 	h := kb.Height*u + 2*pad

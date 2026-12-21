@@ -12,7 +12,6 @@ type Label struct{ Base, Shift string }
 // Layout is a fully resolved layout.
 type Layout struct {
 	Name    string
-	Font    string
 	Symbols map[string]string
 	Keys    map[string]Label
 }
