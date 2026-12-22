@@ -23,6 +23,7 @@ images: build
 docs: build
 	@mkdir -p docs
 	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout workman -o docs/workman.svg
+	$(KEYIMAGE) $(FLAGS) -keyboard ortho -layout workman -o docs/workman-ortho.svg
 
 build:
 	@mkdir -p bin out
