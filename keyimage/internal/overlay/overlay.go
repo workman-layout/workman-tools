@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/workman-layout/workman-tools/keyimage/internal/keyboard"
 	"gopkg.in/yaml.v3"
 )
 
@@ -71,6 +72,11 @@ func Apply(ovs []*Overlay) (*Result, error) {
 	for _, o := range ovs {
 		switch o.Type {
 		case "fill":
+			for id := range o.Keys {
+				if !keyboard.IsKey(id) {
+					return nil, fmt.Errorf("overlay %q: unknown key %q", o.Name, id)
+				}
+			}
 			for id, c := range o.Keys {
 				d(id).Fill = c
 				if o.Stroke != "" {
@@ -78,8 +84,11 @@ func Apply(ovs []*Overlay) (*Result, error) {
 				}
 			}
 		case "heatmap", "heatfill":
+			if err := validateHeat(o); err != nil {
+				return nil, fmt.Errorf("overlay %q: %w", o.Name, err)
+			}
 			grad := o.Gradient
-			if len(grad) < 2 {
+			if len(grad) == 0 {
 				if o.Type == "heatmap" {
 					grad = []string{"#3b82f6", "#fde047", "#ef4444"}
 				} else {
@@ -113,6 +122,33 @@ func Apply(ovs []*Overlay) (*Result, error) {
 	return r, nil
 }
 
+// validateHeat checks a heatmap or heatfill overlay's gradient, key IDs, and
+// numbers, so bad input is an error instead of a silently wrong color.
+func validateHeat(o *Overlay) error {
+	if n := len(o.Gradient); n == 1 {
+		return fmt.Errorf("gradient needs at least 2 colors, got 1")
+	}
+	for _, c := range o.Gradient {
+		if _, ok := parseHex(c); !ok {
+			return fmt.Errorf("invalid gradient color %q (want #rrggbb)", c)
+		}
+	}
+	for id, v := range o.Values {
+		if !keyboard.IsKey(id) {
+			return fmt.Errorf("unknown key %q", id)
+		}
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return fmt.Errorf("value for %q must be a finite number, got %v", id, v)
+		}
+	}
+	for name, p := range map[string]*float64{"min": o.Min, "max": o.Max} {
+		if p != nil && (math.IsNaN(*p) || math.IsInf(*p, 0)) {
+			return fmt.Errorf("%s must be a finite number, got %v", name, *p)
+		}
+	}
+	return nil
+}
+
 func bounds(o *Overlay) (lo, hi float64) {
 	first := true
 	for _, v := range o.Values {
@@ -135,7 +171,7 @@ func bounds(o *Overlay) (lo, hi float64) {
 
 // Interpolate returns the color at t (0..1) along a multi-stop gradient of #rrggbb colors.
 func Interpolate(stops []string, t float64) string {
-	if t < 0 {
+	if math.IsNaN(t) || t < 0 {
 		t = 0
 	}
 	if t > 1 {
@@ -156,12 +192,21 @@ func Interpolate(stops []string, t float64) string {
 }
 
 func parse(s string) [3]int {
-	var c [3]int
-	if len(s) == 7 && s[0] == '#' {
-		for k := range c {
-			v, _ := strconv.ParseUint(s[1+2*k:3+2*k], 16, 8)
-			c[k] = int(v)
-		}
-	}
+	c, _ := parseHex(s)
 	return c
+}
+
+// parseHex parses a strict #rrggbb color.
+func parseHex(s string) (c [3]int, ok bool) {
+	if len(s) != 7 || s[0] != '#' {
+		return c, false
+	}
+	for k := range c {
+		v, err := strconv.ParseUint(s[1+2*k:3+2*k], 16, 8)
+		if err != nil {
+			return c, false
+		}
+		c[k] = int(v)
+	}
+	return c, true
 }
