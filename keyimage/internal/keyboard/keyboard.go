@@ -77,6 +77,18 @@ func Get(name string) (*Keyboard, error) {
 	return build(name), nil
 }
 
+// IsKey reports whether id names a key on the built-in keyboards.
+func IsKey(id string) bool {
+	for _, row := range rows {
+		for _, k := range row {
+			if k == id {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // List returns the built-in keyboard names.
 func List() []string {
 	var out []string
