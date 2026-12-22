@@ -59,7 +59,7 @@ func Load(path string) (*Overlay, error) {
 	return &o, nil
 }
 
-// Apply combines overlays in order; later ones draw on top.
+// Apply combines overlays, applying them in order.
 func Apply(ovs []*Overlay) (*Result, error) {
 	r := &Result{Keys: map[string]*Decor{}}
 	d := func(id string) *Decor {
