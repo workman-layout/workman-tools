@@ -29,7 +29,7 @@ type Theme struct {
 // DefaultTheme matches the workman_layout.svg style with a cross-platform (macOS, Windows, Ubuntu) system font stack.
 func DefaultTheme() Theme {
 	return Theme{
-		Font:       `-apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, "Segoe UI", Ubuntu, "Liberation Sans", Arial, "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", sans-serif`,
+		Font:       `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, "Segoe UI", Ubuntu, "Liberation Sans", Arial, "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", sans-serif`,
 		Unit:       60,
 		KeyFill:    "#ffffff",
 		ModFill:    "#e4e7ec",
