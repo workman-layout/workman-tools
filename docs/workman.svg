@@ -87,8 +87,8 @@
 <text class="l" x="691" y="47" text-anchor="middle">-</text>
 <text class="s" x="751" y="24" text-anchor="middle">+</text>
 <text class="l" x="751" y="47" text-anchor="middle">=</text>
-<text class="w" x="841" y="39" text-anchor="middle">delete</text>
-<text class="w" x="46" y="99" text-anchor="middle">tab</text>
+<text class="w" x="841" y="35.3" text-anchor="middle">delete</text>
+<text class="w" x="46" y="95.3" text-anchor="middle">tab</text>
 <text class="l" x="121" y="99" text-anchor="middle">Q</text>
 <text class="l" x="181" y="99" text-anchor="middle">D</text>
 <text class="l" x="241" y="99" text-anchor="middle">R</text>
@@ -106,7 +106,7 @@
 <text class="l" x="781" y="107" text-anchor="middle">]</text>
 <text class="s" x="856" y="84" text-anchor="middle">|</text>
 <text class="l" x="856" y="107" text-anchor="middle">\</text>
-<text class="w" x="53.5" y="159" text-anchor="middle">caps</text>
+<text class="w" x="53.5" y="155.3" text-anchor="middle">caps</text>
 <text class="l" x="136" y="159" text-anchor="middle">A</text>
 <text class="l" x="196" y="159" text-anchor="middle">S</text>
 <text class="l" x="256" y="159" text-anchor="middle">H</text>
@@ -119,8 +119,8 @@
 <text class="l" x="676" y="159" text-anchor="middle">I</text>
 <text class="s" x="736" y="144" text-anchor="middle">&#34;</text>
 <text class="l" x="736" y="167" text-anchor="middle">&#39;</text>
-<text class="w" x="833.5" y="159" text-anchor="middle">return</text>
-<text class="w" x="68.5" y="219" text-anchor="middle">shift</text>
+<text class="w" x="833.5" y="155.3" text-anchor="middle">return</text>
+<text class="w" x="68.5" y="215.3" text-anchor="middle">shift</text>
 <text class="l" x="166" y="219" text-anchor="middle">Z</text>
 <text class="l" x="226" y="219" text-anchor="middle">X</text>
 <text class="l" x="286" y="219" text-anchor="middle">M</text>
@@ -134,13 +134,13 @@
 <text class="l" x="646" y="227" text-anchor="middle">.</text>
 <text class="s" x="706" y="204" text-anchor="middle">?</text>
 <text class="l" x="706" y="227" text-anchor="middle">/</text>
-<text class="w" x="818.5" y="219" text-anchor="middle">shift</text>
-<text class="w" x="46" y="279" text-anchor="middle">control</text>
-<text class="w" x="136" y="279" text-anchor="middle">option</text>
-<text class="w" x="226" y="279" text-anchor="middle">command</text>
-<text class="w" x="676" y="279" text-anchor="middle">command</text>
-<text class="w" x="766" y="279" text-anchor="middle">option</text>
-<text class="w" x="856" y="279" text-anchor="middle">control</text>
+<text class="w" x="818.5" y="215.3" text-anchor="middle">shift</text>
+<text class="w" x="46" y="275.3" text-anchor="middle">control</text>
+<text class="w" x="136" y="275.3" text-anchor="middle">option</text>
+<text class="w" x="226" y="275.3" text-anchor="middle">command</text>
+<text class="w" x="676" y="275.3" text-anchor="middle">command</text>
+<text class="w" x="766" y="275.3" text-anchor="middle">option</text>
+<text class="w" x="856" y="275.3" text-anchor="middle">control</text>
 <rect x="309" y="170" width="14" height="2.5" rx="1.25" style="fill:#b9bfca;opacity:0.55"/>
 <rect x="489" y="170" width="14" height="2.5" rx="1.25" style="fill:#b9bfca;opacity:0.55"/>
 </g>
