@@ -81,6 +81,8 @@ func run() error {
 		}
 		if kb.Name == "ansi" {
 			lay.UseLongModifiers()
+		} else if th.TextSymbols {
+			lay.Symbols["Backspace"] = "del"
 		}
 		return render.SVG(kb, lay, res, th), nil
 	}
