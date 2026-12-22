@@ -107,7 +107,11 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 			fmt.Fprintf(&b, `<text class="s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", cx, y+23, esc(shift))
 			fmt.Fprintf(&b, `<text class="%s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", tClass, cx, y+46, esc(base))
 		default:
-			fmt.Fprintf(&b, `<text class="%s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", tClass, cx, y+kh/2+8, esc(base))
+			off := 8.0 // ~0.36em for 22px glyphs
+			if tClass == "w" {
+				off = 4.3 // ~0.36em for 12px text
+			}
+			fmt.Fprintf(&b, `<text class="%s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", tClass, cx, y+kh/2+off, esc(base))
 		}
 	}
 
