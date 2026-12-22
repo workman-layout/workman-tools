@@ -14,6 +14,8 @@ Renders keyboard layout images as SVG.
 
 ![Workman layout](docs/workman.svg)
 
+![Workman layout (ortholinear)](docs/workman-ortho.svg)
+
 Build and run:
 
 ```sh

@@ -103,6 +103,13 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 		base, shift, tClass := label(k, lay, th.TextSymbols)
 		switch {
 		case base == "":
+		case k.Mod && shift == "":
+			// Modifier keys: bottom aligned, left on the left half, right on the right half.
+			tx, anchor := x+8, "start"
+			if k.X+k.W/2 > kb.Width/2 {
+				tx, anchor = x+kw-8, "end"
+			}
+			fmt.Fprintf(&b, `<text class="%s" x="%g" y="%g" text-anchor="%s">%s</text>`+"\n", tClass, tx, y+kh-8, anchor, esc(base))
 		case shift != "":
 			fmt.Fprintf(&b, `<text class="s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", cx, y+23, esc(shift))
 			fmt.Fprintf(&b, `<text class="%s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", tClass, cx, y+46, esc(base))
