@@ -32,6 +32,7 @@ func run() error {
 	layName := flag.String("layout", "", "layout name")
 	font := flag.String("font", "", "CSS font-family (overrides the layout's font)")
 	out := flag.String("o", "", "output file (default: stdout)")
+	symbols := flag.String("symbols", "text", "modifier key labels: text or glyph")
 	list := flag.Bool("list", false, "list keyboards and layouts")
 	flag.Var(&overlays, "overlay", "overlay YAML file (repeatable)")
 	flag.Parse()
@@ -46,6 +47,9 @@ func run() error {
 		return nil
 	}
 
+	if *symbols != "glyph" && *symbols != "text" {
+		return fmt.Errorf("-symbols must be glyph or text, got %q", *symbols)
+	}
 	kb, err := keyboard.Get(*kbName)
 	if err != nil {
 		return err
@@ -63,6 +67,7 @@ func run() error {
 		return err
 	}
 	th := render.DefaultTheme()
+	th.TextSymbols = *symbols == "text"
 	if *font != "" {
 		th.Font = *font
 	}
@@ -70,6 +75,12 @@ func run() error {
 		lay, err := layout.Get(name)
 		if err != nil {
 			return "", err
+		}
+		if th.TextSymbols {
+			lay.UseTextSymbols()
+		}
+		if kb.Name == "ansi" {
+			lay.UseLongModifiers()
 		}
 		return render.SVG(kb, lay, res, th), nil
 	}

@@ -23,12 +23,51 @@ var symbols = map[string]string{
 	"Enter":        "↵",
 	"ShiftLeft":    "⇧",
 	"ShiftRight":   "⇧",
-	"ControlLeft":  "⌃",
-	"ControlRight": "⌃",
-	"AltLeft":      "⌥",
-	"AltRight":     "⌥",
-	"MetaLeft":     "⌘",
-	"MetaRight":    "⌘",
+	"ControlLeft":  "ctrl",
+	"ControlRight": "ctrl",
+	"AltLeft":      "opt",
+	"AltRight":     "opt",
+	"MetaLeft":     "cmd",
+	"MetaRight":    "cmd",
+}
+
+var textSymbols = map[string]string{
+	"Backspace":    "delete",
+	"Tab":          "tab",
+	"CapsLock":     "caps",
+	"Enter":        "return",
+	"ShiftLeft":    "shift",
+	"ShiftRight":   "shift",
+	"ControlLeft":  "ctrl",
+	"ControlRight": "ctrl",
+	"AltLeft":      "opt",
+	"AltRight":     "opt",
+	"MetaLeft":     "cmd",
+	"MetaRight":    "cmd",
+}
+
+var longModifiers = map[string]string{
+	"ControlLeft":  "control",
+	"ControlRight": "control",
+	"AltLeft":      "option",
+	"AltRight":     "option",
+	"MetaLeft":     "command",
+	"MetaRight":    "command",
+}
+
+// UseLongModifiers spells out the ctrl/opt/cmd labels, for keyboards with
+// enough room on the modifier keys.
+func (l *Layout) UseLongModifiers() {
+	for k, v := range longModifiers {
+		l.Symbols[k] = v
+	}
+}
+
+// UseTextSymbols replaces the modifier glyphs with lowercase words.
+func (l *Layout) UseTextSymbols() {
+	for k, v := range textSymbols {
+		l.Symbols[k] = v
+	}
 }
 
 // definition describes a layout. If Extends names another layout, that layout
