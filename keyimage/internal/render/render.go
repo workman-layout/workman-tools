@@ -53,7 +53,7 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" font-family="%s">`+"\n", w, h, esc(th.Font))
 	b.WriteString("<g>\n")
-	fmt.Fprintf(&b, "<style>.k{fill:%s;stroke:%s;stroke-width:1.2}.m{fill:%s;stroke:%s}.l{fill:%s;font-size:22px;font-weight:600}.s{fill:%s;font-size:15px;font-weight:500}.t{fill:%s;font-size:22px;font-weight:400}.w{fill:%s;font-size:12px;font-weight:400}</style>\n",
+	fmt.Fprintf(&b, "<style>.k{fill:%s;stroke:%s;stroke-width:1.2}.m{fill:%s;stroke:%s}.l{fill:%s;font-size:22px;font-weight:600}.s{fill:%s;font-size:15px;font-weight:500}.t{fill:%s;font-size:22px;font-weight:400}.w{fill:%s;font-size:15px;font-weight:400}</style>\n",
 		th.KeyFill, th.Stroke, th.ModFill, th.Stroke, th.LabelColor, th.ShiftColor, th.ModColor, th.ShiftColor)
 
 	decor := func(k keyboard.Key) *overlay.Decor {
@@ -116,7 +116,7 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 		default:
 			off := 8.0 // ~0.36em for 22px glyphs
 			if tClass == "w" {
-				off = 4.3 // ~0.36em for 12px text
+				off = 5.4 // ~0.36em for 15px text
 			}
 			fmt.Fprintf(&b, `<text class="%s" x="%g" y="%g" text-anchor="middle">%s</text>`+"\n", tClass, cx, y+kh/2+off, esc(base))
 		}
