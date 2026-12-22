@@ -8,8 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/workman-layout/workman-tools/keyimage/internal/keyboard"
-	"github.com/workman-layout/workman-tools/keyimage/internal/layout"
+	"github.com/workman-layout/workman-tools/internal/charmap"
+	"github.com/workman-layout/workman-tools/internal/keygeom"
+	"github.com/workman-layout/workman-tools/internal/keymodel"
+	"github.com/workman-layout/workman-tools/internal/keymodel/settings"
+	"github.com/workman-layout/workman-tools/keyimage/internal/labels"
 	"github.com/workman-layout/workman-tools/keyimage/internal/overlay"
 	"github.com/workman-layout/workman-tools/keyimage/internal/render"
 )
@@ -32,7 +35,10 @@ func run() error {
 	layName := flag.String("layout", "", "layout name")
 	font := flag.String("font", "", "CSS font-family (overrides the layout's font)")
 	out := flag.String("o", "", "output file (default: stdout)")
+	outDir := flag.String("outdir", "", "output directory: draw each overlay document on its own, to <dir>/<name>.svg (name is the overlay's name field; its layout field overrides -layout)")
 	symbols := flag.String("symbols", "text", "modifier key labels: text or glyph")
+	debug := flag.Bool("debug", false, "draw key IDs, geometry, and missing labels")
+	setName := flag.String("settings", "default", "keymodel settings for -debug hit targets: default or compat")
 	list := flag.Bool("list", false, "list keyboards and layouts")
 	flag.Var(&overlays, "overlay", "overlay YAML file (repeatable)")
 	flag.Parse()
@@ -42,15 +48,15 @@ func run() error {
 	}
 
 	if *list {
-		fmt.Println("keyboards:", strings.Join(keyboard.List(), ", "))
-		fmt.Println("layouts:  ", strings.Join(layout.List(), ", "))
+		fmt.Println("keyboards:", strings.Join(keygeom.Names(), ", "))
+		fmt.Println("layouts:  ", strings.Join(charmap.List(), ", "))
 		return nil
 	}
 
 	if *symbols != "glyph" && *symbols != "text" {
 		return fmt.Errorf("-symbols must be glyph or text, got %q", *symbols)
 	}
-	kb, err := keyboard.Get(*kbName)
+	kb, err := keygeom.Get(*kbName)
 	if err != nil {
 		return err
 	}
@@ -60,19 +66,30 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		ovs = append(ovs, o)
+		ovs = append(ovs, o...)
 	}
-	res, err := overlay.Apply(ovs)
-	if err != nil {
-		return err
+	if *outDir != "" && *out != "" {
+		return fmt.Errorf("-o and -outdir cannot be used together")
 	}
 	th := render.DefaultTheme()
 	th.TextSymbols = *symbols == "text"
+	th.Debug = *debug
+	if *debug {
+		hits, err := hitBoard(*setName, kb.Name)
+		if err != nil {
+			return err
+		}
+		th.Hits = hits
+	}
 	if *font != "" {
 		th.Font = *font
 	}
-	draw := func(name string) (string, error) {
-		lay, err := layout.Get(name)
+	draw := func(name string, ovs []*overlay.Overlay) (string, error) {
+		res, err := overlay.Apply(ovs)
+		if err != nil {
+			return "", err
+		}
+		lay, err := labels.Get(name)
 		if err != nil {
 			return "", err
 		}
@@ -87,10 +104,36 @@ func run() error {
 		return render.SVG(kb, lay, res, th), nil
 	}
 
+	if *outDir != "" {
+		if len(ovs) == 0 {
+			return fmt.Errorf("-outdir needs at least one -overlay")
+		}
+		for _, o := range ovs {
+			if o.Name == "" || o.Name != filepath.Base(o.Name) {
+				return fmt.Errorf("-outdir: overlay name %q cannot be used as a file name", o.Name)
+			}
+			name := o.Layout
+			if name == "" {
+				name = *layName
+			}
+			if name == "" {
+				return fmt.Errorf("overlay %q has no layout field and -layout is not set", o.Name)
+			}
+			svg, err := draw(name, []*overlay.Overlay{o})
+			if err != nil {
+				return err
+			}
+			if err := writeFile(filepath.Join(*outDir, o.Name+".svg"), svg); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+
 	if *layName == "" {
 		return fmt.Errorf("-layout is required")
 	}
-	svg, err := draw(*layName)
+	svg, err := draw(*layName, ovs)
 	if err != nil {
 		return err
 	}
@@ -98,8 +141,32 @@ func run() error {
 		fmt.Print(svg)
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+	return writeFile(*out, svg)
+}
+
+func writeFile(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(*out, []byte(svg), 0o644)
+	return os.WriteFile(path, []byte(content), 0o644)
+}
+
+// hitBoard is the typing model for the named physical keyboard, or nil when
+// keymodel does not model it (the ortho board).
+func hitBoard(settingsName, keyboardName string) (*keymodel.Board, error) {
+	s, err := settings.Builtin(settingsName)
+	if err != nil {
+		return nil, err
+	}
+	switch keyboardName {
+	case "ansi":
+		s.Keyboard = settings.KeyboardANSI
+	case "iso":
+		s.Keyboard = settings.KeyboardISO
+	case "applet":
+		s.Keyboard = settings.KeyboardApplet
+	default:
+		return nil, nil
+	}
+	return keymodel.New(s), nil
 }

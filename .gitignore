@@ -36,3 +36,7 @@ go.work.sum
 out/
 
 bin/
+
+# keytester
+/keytester/keytester
+keytester/corpora/

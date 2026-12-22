@@ -2,12 +2,14 @@
 package overlay
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"strconv"
 
-	"github.com/workman-layout/workman-tools/keyimage/internal/keyboard"
+	"github.com/workman-layout/workman-tools/internal/keygeom"
 	"gopkg.in/yaml.v3"
 )
 
@@ -19,7 +21,8 @@ import (
 //	heatmap values: id -> number; drawn as contour bands (low..high) with outlines
 //	heatfill  values: id -> number; each key filled with its gradient color; optional stroke: outline color
 type Overlay struct {
-	Name     string             `yaml:"name"`
+	Name     string             `yaml:"name"`   // names the output file under -outdir
+	Layout   string             `yaml:"layout"` // optional: the layout to draw this overlay on (overrides -layout)
 	Type     string             `yaml:"type"`
 	Keys     map[string]string  `yaml:"keys"`
 	Values   map[string]float64 `yaml:"values"`
@@ -47,17 +50,27 @@ type Result struct {
 	Heatmap []HeatmapLayer
 }
 
-// Load reads an overlay from a YAML file.
-func Load(path string) (*Overlay, error) {
+// Load reads the overlays from a YAML file: one per document, so a file can
+// hold several separated by "---".
+func Load(path string) ([]*Overlay, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	var o Overlay
-	if err := yaml.Unmarshal(data, &o); err != nil {
-		return nil, fmt.Errorf("overlay %q: %w", path, err)
+	var ovs []*Overlay
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	for {
+		var o Overlay
+		err := dec.Decode(&o)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("overlay %q: %w", path, err)
+		}
+		ovs = append(ovs, &o)
 	}
-	return &o, nil
+	return ovs, nil
 }
 
 // Apply combines overlays, applying them in order.
@@ -73,7 +86,7 @@ func Apply(ovs []*Overlay) (*Result, error) {
 		switch o.Type {
 		case "fill":
 			for id := range o.Keys {
-				if !keyboard.IsKey(id) {
+				if !keygeom.IsKey(id) {
 					return nil, fmt.Errorf("overlay %q: unknown key %q", o.Name, id)
 				}
 			}
@@ -134,7 +147,7 @@ func validateHeat(o *Overlay) error {
 		}
 	}
 	for id, v := range o.Values {
-		if !keyboard.IsKey(id) {
+		if !keygeom.IsKey(id) {
 			return fmt.Errorf("unknown key %q", id)
 		}
 		if math.IsNaN(v) || math.IsInf(v, 0) {

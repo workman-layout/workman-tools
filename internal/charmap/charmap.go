@@ -1,73 +1,25 @@
-// Package layout defines which labels appear on which keys.
-package layout
+package charmap
 
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
-// Label is the text on a key. Shift is empty for single-label keys.
+// Label is the text on a key: the character typed unshifted and shifted. Shift
+// is empty when the shifted character is just the uppercase of Base (letters).
+// Letters are written in uppercase in Base.
 type Label struct{ Base, Shift string }
 
 // Layout is a fully resolved layout.
 type Layout struct {
-	Name    string
-	Symbols map[string]string
-	Keys    map[string]Label
-}
-
-var symbols = map[string]string{
-	"Backspace":    "⌫",
-	"Tab":          "⇥",
-	"CapsLock":     "⇪",
-	"Enter":        "↵",
-	"ShiftLeft":    "⇧",
-	"ShiftRight":   "⇧",
-	"ControlLeft":  "ctrl",
-	"ControlRight": "ctrl",
-	"AltLeft":      "opt",
-	"AltRight":     "opt",
-	"MetaLeft":     "cmd",
-	"MetaRight":    "cmd",
-}
-
-var textSymbols = map[string]string{
-	"Backspace":    "delete",
-	"Tab":          "tab",
-	"CapsLock":     "caps",
-	"Enter":        "return",
-	"ShiftLeft":    "shift",
-	"ShiftRight":   "shift",
-	"ControlLeft":  "ctrl",
-	"ControlRight": "ctrl",
-	"AltLeft":      "opt",
-	"AltRight":     "opt",
-	"MetaLeft":     "cmd",
-	"MetaRight":    "cmd",
-}
-
-var longModifiers = map[string]string{
-	"ControlLeft":  "control",
-	"ControlRight": "control",
-	"AltLeft":      "option",
-	"AltRight":     "option",
-	"MetaLeft":     "command",
-	"MetaRight":    "command",
-}
-
-// UseLongModifiers spells out the ctrl/opt/cmd labels, for keyboards with
-// enough room on the modifier keys.
-func (l *Layout) UseLongModifiers() {
-	for k, v := range longModifiers {
-		l.Symbols[k] = v
-	}
-}
-
-// UseTextSymbols replaces the modifier glyphs with lowercase words.
-func (l *Layout) UseTextSymbols() {
-	for k, v := range textSymbols {
-		l.Symbols[k] = v
-	}
+	Name string
+	Keys map[string]Label
+	// Typed moves characters onto keys other than the one that shows them: it
+	// maps a character to the ID of the key that really types it (Enter is
+	// allowed). It reproduces keymaps that are wrong on purpose, such as the
+	// old applet's Workman. Nil for ordinary layouts.
+	Typed map[rune]string
 }
 
 // definition describes a layout. If Extends names another layout, that layout
@@ -76,6 +28,12 @@ type definition struct {
 	Name    string
 	Extends string
 	Keys    map[string]Label
+	// Typed overrides which key types a character (see Layout.Typed). It is
+	// merged over the parent's overrides.
+	Typed map[rune]string
+	// Quirk marks a layout that reproduces a known bug. Quirk layouts are
+	// reachable by name but left out of List.
+	Quirk bool
 }
 
 // Built-in layouts.
@@ -158,6 +116,27 @@ var layouts = map[string]definition{
 			"Semicolon": {"O", ""},
 		},
 	},
+	"norman": {
+		Name:    "Norman",
+		Extends: "qwerty",
+		Keys: map[string]Label{
+			"KeyD":      {"E", ""},
+			"KeyE":      {"D", ""},
+			"KeyF":      {"T", ""},
+			"KeyH":      {"Y", ""},
+			"KeyI":      {"R", ""},
+			"KeyJ":      {"N", ""},
+			"KeyK":      {"I", ""},
+			"KeyL":      {"O", ""},
+			"KeyN":      {"P", ""},
+			"KeyO":      {"L", ""},
+			"KeyP":      {";", ":"},
+			"KeyR":      {"F", ""},
+			"KeyT":      {"K", ""},
+			"KeyY":      {"J", ""},
+			"Semicolon": {"H", ""},
+		},
+	},
 	"workman": {
 		Name:    "Workman",
 		Extends: "qwerty",
@@ -183,6 +162,21 @@ var layouts = map[string]definition{
 			"KeyW":      {"D", ""},
 			"KeyY":      {"J", ""},
 			"Semicolon": {"I", ""},
+		},
+	},
+	// workman-applet is Workman as the old applet's keymap strings typed it:
+	// the shifted home row was one character long, which left ":" on the
+	// apostrophe key and put '"' on Enter, and the shifted top row was one
+	// short, which moved "{" and "}" one key left.
+	"workman-applet": {
+		Name:    "Workman (old applet)",
+		Extends: "workman",
+		Quirk:   true,
+		Typed: map[rune]string{
+			':': "Quote",
+			'"': "Enter",
+			'{': "KeyP",
+			'}': "BracketLeft",
 		},
 	},
 	"workman-p": {
@@ -242,50 +236,63 @@ var layouts = map[string]definition{
 	},
 }
 
-// resolve flattens a definition and its Extends chain into keys.
-func resolve(name string, seen map[string]bool) (string, map[string]Label, error) {
+// resolve flattens a definition and its Extends chain into keys and typed
+// overrides.
+func resolve(name string, seen map[string]bool) (string, map[string]Label, map[rune]string, error) {
 	def, ok := layouts[name]
 	if !ok {
-		return "", nil, fmt.Errorf("layout %q not found (have: %v)", name, List())
+		return "", nil, nil, fmt.Errorf("layout %q not found (have: %v)", name, List())
 	}
 	if seen[name] {
-		return "", nil, fmt.Errorf("layout %q extends itself", name)
+		return "", nil, nil, fmt.Errorf("layout %q extends itself", name)
 	}
 	seen[name] = true
 	keys := map[string]Label{}
+	var typed map[rune]string
 	if def.Extends != "" {
-		_, base, err := resolve(def.Extends, seen)
+		_, base, bt, err := resolve(def.Extends, seen)
 		if err != nil {
-			return "", nil, err
+			return "", nil, nil, err
 		}
 		for k, v := range base {
 			keys[k] = v
 		}
+		typed = bt
 	}
 	for k, v := range def.Keys {
 		keys[k] = v
 	}
-	return def.Name, keys, nil
+	for c, id := range def.Typed {
+		if typed == nil {
+			typed = map[rune]string{}
+		}
+		typed[c] = id
+	}
+	return def.Name, keys, typed, nil
 }
 
-// Get returns a built-in layout by name.
+// Get returns a built-in layout by name (case-insensitive).
 func Get(name string) (*Layout, error) {
-	n, keys, err := resolve(name, map[string]bool{})
+	n, keys, typed, err := resolve(strings.ToLower(name), map[string]bool{})
 	if err != nil {
 		return nil, err
 	}
-	l := &Layout{Name: n, Symbols: map[string]string{}, Keys: keys}
-	for k, v := range symbols {
-		l.Symbols[k] = v
-	}
-	return l, nil
+	return &Layout{Name: n, Keys: keys, Typed: typed}, nil
 }
 
-// List returns the built-in layout names.
-func List() []string {
+// List returns the built-in layout names, without the quirk layouts.
+func List() []string { return names(false) }
+
+// ListQuirks returns the names of the layouts that reproduce known bugs. Get
+// accepts them like any other layout.
+func ListQuirks() []string { return names(true) }
+
+func names(quirk bool) []string {
 	var out []string
-	for n := range layouts {
-		out = append(out, n)
+	for n, d := range layouts {
+		if d.Quirk == quirk {
+			out = append(out, n)
+		}
 	}
 	sort.Strings(out)
 	return out

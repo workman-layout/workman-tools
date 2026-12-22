@@ -7,8 +7,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/workman-layout/workman-tools/keyimage/internal/keyboard"
-	"github.com/workman-layout/workman-tools/keyimage/internal/layout"
+	"github.com/workman-layout/workman-tools/internal/keygeom"
+	"github.com/workman-layout/workman-tools/internal/keymodel"
+	"github.com/workman-layout/workman-tools/keyimage/internal/labels"
 	"github.com/workman-layout/workman-tools/keyimage/internal/overlay"
 )
 
@@ -24,6 +25,10 @@ type Theme struct {
 	ModColor   string
 	// TextSymbols renders modifier keys as small lowercase words.
 	TextSymbols bool
+	// Debug draws key geometry and layout diagnostics over the keyboard.
+	Debug bool
+	// Hits, with Debug, marks each key's hit target and finger. Nil skips it.
+	Hits *keymodel.Board
 }
 
 // DefaultTheme matches the workman_layout.svg style with a cross-platform (macOS, Windows, Ubuntu) system font stack.
@@ -45,10 +50,13 @@ const pad = 1.0
 func esc(s string) string { return html.EscapeString(s) }
 
 // SVG renders the keyboard with labels from lay and decorations from ov (may be nil).
-func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme) string {
+func SVG(kb *keygeom.Keyboard, lay *labels.Layout, ov *overlay.Result, th Theme) string {
 	u := th.Unit
 	w := kb.Width*u + 2*pad
 	h := kb.Height*u + 2*pad
+	if th.Debug {
+		h += 16 // room for the debug footer
+	}
 
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" font-family="%s">`+"\n", w, h, esc(th.Font))
@@ -56,7 +64,7 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 	fmt.Fprintf(&b, "<style>.k{fill:%s;stroke:%s;stroke-width:1.2}.m{fill:%s;stroke:%s}.l{fill:%s;font-size:22px;font-weight:600}.s{fill:%s;font-size:15px;font-weight:500}.t{fill:%s;font-size:22px;font-weight:400}.w{fill:%s;font-size:15px;font-weight:400}</style>\n",
 		th.KeyFill, th.Stroke, th.ModFill, th.Stroke, th.LabelColor, th.ShiftColor, th.ModColor, th.ShiftColor)
 
-	decor := func(k keyboard.Key) *overlay.Decor {
+	decor := func(k keygeom.Key) *overlay.Decor {
 		if ov == nil {
 			return nil
 		}
@@ -65,7 +73,6 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 
 	// Pass 1: key backgrounds.
 	for _, k := range kb.Keys {
-		x, y := pad+k.X*u, pad+k.Y*u
 		class := "k"
 		if k.Mod {
 			class = "k m"
@@ -74,7 +81,7 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 		if dec := decor(k); dec != nil && dec.Fill != "" {
 			style = fmt.Sprintf(` style="fill:%s"`, dec.Fill)
 		}
-		fmt.Fprintf(&b, `<rect class="%s"%s x="%g" y="%g" width="%g" height="%g" rx="0"/>`+"\n", class, style, x, y, k.W*u, k.H*u)
+		fmt.Fprintf(&b, "<%s class=\"%s\"%s %s/>\n", shapeTag(k), class, style, shapeAttrs(k, u))
 	}
 
 	// Pass 2: contour bands, clipped to the keyboard.
@@ -91,7 +98,7 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 	// neighboring keys' default strokes don't cover their bottom/right edges.
 	for _, k := range kb.Keys {
 		if dec := decor(k); dec != nil && dec.Stroke != "" {
-			fmt.Fprintf(&b, `<rect x="%g" y="%g" width="%g" height="%g" rx="0" style="fill:none;stroke:%s;stroke-width:1.2"/>`+"\n", pad+k.X*u, pad+k.Y*u, k.W*u, k.H*u, dec.Stroke)
+			fmt.Fprintf(&b, "<%s %s style=\"fill:none;stroke:%s;stroke-width:1.2\"/>\n", shapeTag(k), shapeAttrs(k, u), dec.Stroke)
 		}
 	}
 
@@ -131,12 +138,37 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 			pad+k.X*u+k.W*u/2-7, pad+k.Y*u+k.H*u-11, th.Stroke)
 	}
 
+	if th.Debug {
+		writeDebug(&b, kb, lay.Keys, th.Hits, u)
+	}
+
 	b.WriteString("</g>\n</svg>\n")
 	return b.String()
 }
 
+// shapeTag is the SVG element that draws the key: a polygon for the L-shaped
+// ISO Enter, a rectangle for every other key.
+func shapeTag(k keygeom.Key) string {
+	if len(k.Shape) > 0 {
+		return "polygon"
+	}
+	return "rect"
+}
+
+// shapeAttrs are the geometry attributes of the key's element.
+func shapeAttrs(k keygeom.Key, u float64) string {
+	if len(k.Shape) == 0 {
+		return fmt.Sprintf(`x="%g" y="%g" width="%g" height="%g" rx="0"`, pad+k.X*u, pad+k.Y*u, k.W*u, k.H*u)
+	}
+	pts := make([]string, len(k.Shape))
+	for i, p := range k.Shape {
+		pts[i] = fmt.Sprintf("%g,%g", pad+p[0]*u, pad+p[1]*u)
+	}
+	return `points="` + strings.Join(pts, " ") + `"`
+}
+
 // label picks the text and class for a key. Modifier keys use symbols first.
-func label(k keyboard.Key, lay *layout.Layout, text bool) (base, shift, class string) {
+func label(k keygeom.Key, lay *labels.Layout, text bool) (base, shift, class string) {
 	if k.Mod {
 		if s, ok := lay.Symbols[k.ID]; ok {
 			return s, "", symClass(s, text)
