@@ -22,12 +22,14 @@ type Theme struct {
 	LabelColor string
 	ShiftColor string
 	ModColor   string
+	// TextSymbols renders modifier keys as small lowercase words.
+	TextSymbols bool
 }
 
 // DefaultTheme matches the workman_layout.svg style with a cross-platform (macOS, Windows, Ubuntu) system font stack.
 func DefaultTheme() Theme {
 	return Theme{
-		Font:       `-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, "Segoe UI", Ubuntu, "Liberation Sans", Arial, sans-serif`,
+		Font:       `-apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, "Segoe UI", Ubuntu, "Liberation Sans", Arial, "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols 2", sans-serif`,
 		Unit:       60,
 		KeyFill:    "#ffffff",
 		ModFill:    "#e4e7ec",
@@ -51,8 +53,8 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 	var b strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" font-family="%s">`+"\n", w, h, esc(th.Font))
 	b.WriteString("<g>\n")
-	fmt.Fprintf(&b, "<style>.k{fill:%s;stroke:%s;stroke-width:1.2}.m{fill:%s;stroke:%s}.l{fill:%s;font-size:22px;font-weight:600}.s{fill:%s;font-size:15px;font-weight:500}.t{fill:%s;font-size:22px;font-weight:400}</style>\n",
-		th.KeyFill, th.Stroke, th.ModFill, th.Stroke, th.LabelColor, th.ShiftColor, th.ModColor)
+	fmt.Fprintf(&b, "<style>.k{fill:%s;stroke:%s;stroke-width:1.2}.m{fill:%s;stroke:%s}.l{fill:%s;font-size:22px;font-weight:600}.s{fill:%s;font-size:15px;font-weight:500}.t{fill:%s;font-size:22px;font-weight:400}.w{fill:%s;font-size:12px;font-weight:400}</style>\n",
+		th.KeyFill, th.Stroke, th.ModFill, th.Stroke, th.LabelColor, th.ShiftColor, th.ModColor, th.ShiftColor)
 
 	decor := func(k keyboard.Key) *overlay.Decor {
 		if ov == nil {
@@ -98,7 +100,7 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 		x, y := pad+k.X*u, pad+k.Y*u
 		kw, kh := k.W*u, k.H*u
 		cx := x + kw/2
-		base, shift, tClass := label(k, lay)
+		base, shift, tClass := label(k, lay, th.TextSymbols)
 		switch {
 		case base == "":
 		case shift != "":
@@ -123,10 +125,10 @@ func SVG(kb *keyboard.Keyboard, lay *layout.Layout, ov *overlay.Result, th Theme
 }
 
 // label picks the text and class for a key. Modifier keys use symbols first.
-func label(k keyboard.Key, lay *layout.Layout) (base, shift, class string) {
+func label(k keyboard.Key, lay *layout.Layout, text bool) (base, shift, class string) {
 	if k.Mod {
 		if s, ok := lay.Symbols[k.ID]; ok {
-			return s, "", "t"
+			return s, "", symClass(s, text)
 		}
 		if l, ok := lay.Keys[k.ID]; ok {
 			return l.Base, l.Shift, "t"
@@ -141,7 +143,16 @@ func label(k keyboard.Key, lay *layout.Layout) (base, shift, class string) {
 		return base, shift, "l"
 	}
 	if s, ok := lay.Symbols[k.ID]; ok {
-		return s, "", "t"
+		return s, "", symClass(s, text)
 	}
 	return "", "", "l"
+}
+
+// symClass styles words (and every symbol in text mode) small and subdued;
+// single-character glyphs use the larger style.
+func symClass(s string, text bool) string {
+	if text || utf8.RuneCountInString(s) > 1 {
+		return "w"
+	}
+	return "t"
 }
