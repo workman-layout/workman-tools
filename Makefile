@@ -1,10 +1,11 @@
 # Build the tools, run the tests, and render images into out/ and docs/.
 KEYIMAGE := bin/keyimage
 KEYTESTER := bin/keytester
+KEYTESTERWEB := bin/keytesterweb
 # The corpus files (see `make corpora`), comma separated.
 CORPORA := keytester/corpora/don-quixote.txt,keytester/corpora/huckleberry-finn.txt,keytester/corpora/moby-dick.txt,keytester/corpora/sherlock-holmes.txt,keytester/corpora/the-republic.txt,keytester/corpora/tom-sawyer.txt,keytester/corpora/war-of-the-worlds.txt
 
-.PHONY: all build test vet fmt images docs analyze corpora generate clean
+.PHONY: all build test vet fmt images docs analyze start corpora generate clean
 
 all: test images docs
 
@@ -12,6 +13,7 @@ build:
 	@mkdir -p bin
 	go build -o $(KEYIMAGE) ./keyimage/cmd
 	go build -o $(KEYTESTER) ./keytester/cmd
+	go build -o $(KEYTESTERWEB) ./keytesterweb/cmd
 
 test:
 	go test ./...
@@ -70,6 +72,11 @@ analyze: build
 	$(KEYTESTER) analyze -layout qwerty,dvorak,colemak,norman,workman -text $(CORPORA) -format heatfill > out/keytester.yaml
 	$(KEYIMAGE) -keyboard ansi -overlay out/keytester.yaml -outdir out/keytester
 	rm out/keytester.yaml
+
+# Start the key tester web page at http://127.0.0.1:8080/ (override with ADDR=host:port).
+ADDR ?= 127.0.0.1:8080
+start: build
+	$(KEYTESTERWEB) -addr $(ADDR) -open
 
 # Download the public-domain books from Project Gutenberg into keytester/corpora/ (existing files kept).
 corpora:

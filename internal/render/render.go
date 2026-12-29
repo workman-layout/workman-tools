@@ -9,8 +9,8 @@ import (
 
 	"github.com/workman-layout/workman-tools/internal/keygeom"
 	"github.com/workman-layout/workman-tools/internal/keymodel"
-	"github.com/workman-layout/workman-tools/keyimage/internal/labels"
-	"github.com/workman-layout/workman-tools/keyimage/internal/overlay"
+	"github.com/workman-layout/workman-tools/internal/labels"
+	"github.com/workman-layout/workman-tools/internal/overlay"
 )
 
 // Theme controls colors, sizes, and font.
@@ -25,6 +25,9 @@ type Theme struct {
 	ModColor   string
 	// TextSymbols renders modifier keys as small lowercase words.
 	TextSymbols bool
+	// KeyIDs adds a data-key attribute (the key ID, such as KeyQ) to each key
+	// shape, so a page can find and restyle keys.
+	KeyIDs bool
 	// Debug draws key geometry and layout diagnostics over the keyboard.
 	Debug bool
 	// Hits, with Debug, marks each key's hit target and finger. Nil skips it.
@@ -80,6 +83,9 @@ func SVG(kb *keygeom.Keyboard, lay *labels.Layout, ov *overlay.Result, th Theme)
 		style := ""
 		if dec := decor(k); dec != nil && dec.Fill != "" {
 			style = fmt.Sprintf(` style="fill:%s"`, dec.Fill)
+		}
+		if th.KeyIDs {
+			style += fmt.Sprintf(` data-key="%s"`, esc(k.ID))
 		}
 		fmt.Fprintf(&b, "<%s class=\"%s\"%s %s/>\n", shapeTag(k), class, style, shapeAttrs(k, u))
 	}

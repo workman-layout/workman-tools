@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/workman-layout/workman-tools/internal/keygeom"
-	"github.com/workman-layout/workman-tools/keyimage/internal/overlay"
+	"github.com/workman-layout/workman-tools/internal/overlay"
 )
 
 // Heatmap levels of the summed intensity field. Each level is drawn as a filled,

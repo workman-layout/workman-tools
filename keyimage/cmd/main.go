@@ -12,9 +12,9 @@ import (
 	"github.com/workman-layout/workman-tools/internal/keygeom"
 	"github.com/workman-layout/workman-tools/internal/keymodel"
 	"github.com/workman-layout/workman-tools/internal/keymodel/settings"
-	"github.com/workman-layout/workman-tools/keyimage/internal/labels"
-	"github.com/workman-layout/workman-tools/keyimage/internal/overlay"
-	"github.com/workman-layout/workman-tools/keyimage/internal/render"
+	"github.com/workman-layout/workman-tools/internal/labels"
+	"github.com/workman-layout/workman-tools/internal/overlay"
+	"github.com/workman-layout/workman-tools/internal/render"
 )
 
 type multi []string

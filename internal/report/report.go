@@ -9,8 +9,8 @@ import (
 
 	"github.com/workman-layout/workman-tools/internal/keymodel"
 	"github.com/workman-layout/workman-tools/internal/keymodel/fingers"
-	"github.com/workman-layout/workman-tools/keytester/internal/layout"
-	"github.com/workman-layout/workman-tools/keytester/internal/metrics"
+	"github.com/workman-layout/workman-tools/internal/layout"
+	"github.com/workman-layout/workman-tools/internal/metrics"
 )
 
 // Column is one layout's results.

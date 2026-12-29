@@ -11,10 +11,10 @@ import (
 
 	"github.com/workman-layout/workman-tools/internal/keymodel"
 	"github.com/workman-layout/workman-tools/internal/keymodel/settings"
-	"github.com/workman-layout/workman-tools/keytester/internal/layout"
-	"github.com/workman-layout/workman-tools/keytester/internal/metrics"
-	"github.com/workman-layout/workman-tools/keytester/internal/report"
-	"github.com/workman-layout/workman-tools/keytester/internal/sim"
+	"github.com/workman-layout/workman-tools/internal/layout"
+	"github.com/workman-layout/workman-tools/internal/metrics"
+	"github.com/workman-layout/workman-tools/internal/report"
+	"github.com/workman-layout/workman-tools/internal/sim"
 )
 
 // allLayouts is what -layout all expands to. workman-p is left out (it is still available by name).
