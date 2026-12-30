@@ -1,30 +1,15 @@
-# Build the tools, run the tests, and render images into out/ and docs/.
-KEYIMAGE := bin/keyimage
-KEYTESTER := bin/keytester
-# The corpus files (see `make corpora`), comma separated.
+KEYIMAGE := go run ./keyimage/cmd
+KEYTESTER := go run ./keytester/cmd
+
 CORPORA := keytester/corpora/don-quixote.txt,keytester/corpora/huckleberry-finn.txt,keytester/corpora/moby-dick.txt,keytester/corpora/sherlock-holmes.txt,keytester/corpora/the-republic.txt,keytester/corpora/tom-sawyer.txt,keytester/corpora/war-of-the-worlds.txt
 
-.PHONY: wasm all build test vet fmt images docs analyze start corpora generate clean
+.PHONY: wasm all test vet fmt images docs analyze start corpora generate clean
 
-all: test images docs
+all: images docs
 
-build:
-	@mkdir -p bin
-	go build -o $(KEYIMAGE) ./keyimage/cmd
-	go build -o $(KEYTESTER) ./keytester/cmd
-
-test:
-	go test ./...
-
-vet:
-	go vet ./...
-
-# Format all Go files.
-fmt:
-	gofmt -w .
 
 # Every layout on every keyboard, the example overlays, and the debug views.
-images: build
+images:
 	@mkdir -p out/keyimage
 	$(KEYIMAGE) -keyboard ansi -layout colemak -o out/keyimage/ansi-colemak.svg
 	$(KEYIMAGE) -keyboard ansi -layout dvorak -o out/keyimage/ansi-dvorak.svg
@@ -58,14 +43,17 @@ images: build
 	$(KEYIMAGE) -keyboard applet -layout workman -debug -settings compat -o out/keyimage/applet-workman-debug.svg
 
 # The images used in README.md.
-docs: build
+docs:
 	@mkdir -p docs
 	$(KEYIMAGE) -keyboard ansi -layout workman -o docs/workman.svg
 	$(KEYIMAGE) -keyboard ortho -layout workman -o docs/workman-ortho.svg
 
+# Download the public-domain books from Project Gutenberg into keytester/corpora/.
+corpora:
+	keytester/scripts/fetch-corpora.sh
+
 # One keyboard per layout in out/keytester/, shaded by how often each key is used in the corpora.
-# Each layout is scaled to its own busiest key. Needs `make corpora`.
-analyze: build
+analyze:
 	@mkdir -p out
 	$(KEYTESTER) analyze -layout qwerty,dvorak,colemak,norman,workman -text $(CORPORA) -format heatfill > out/keytester.yaml
 	$(KEYIMAGE) -keyboard ansi -overlay out/keytester.yaml -outdir out/keytester
@@ -78,23 +66,25 @@ start: wasm
 	@echo "serving http://$(HOST):$(PORT)/ (Ctrl-C to stop)"
 	python3 -m http.server $(PORT) --bind $(HOST) -d dist
 
-# Download the public-domain books from Project Gutenberg into keytester/corpora/ (existing files kept).
-corpora:
-	keytester/scripts/fetch-corpora.sh
-
-# Regenerate code (the Finger stringer, pinned in internal/keymodel/fingers/fingers.go).
-# Needs the Go toolchain and network access the first time, to fetch golang.org/x/tools.
-generate:
-	go generate ./...
-
-clean:
-	rm -rf bin out
-
-# The key tester as a static site in dist/: the keyboards are drawn ahead of time (site.json),
-# and the metrics are compiled to WebAssembly.
+# The key tester as a static site in dist/. Metrics are compiled to WebAssembly.
 wasm:
 	@mkdir -p dist
 	cp -R keytesterweb/static/. dist/
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" dist/
 	go run ./keytesterweb/cmd/gensite > dist/site.json
 	GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o dist/keytester.wasm ./keytesterweb/cmd/wasm
+
+test:
+	go test ./...
+
+vet:
+	go vet ./...
+
+fmt:
+	gofmt -w .
+
+generate:
+	go generate ./...
+
+clean:
+	rm -rf out
