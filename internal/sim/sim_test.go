@@ -26,12 +26,16 @@ func ids(r Run) []string {
 	return out
 }
 
-func TestIgnoredDoNotBreakRuns(t *testing.T) {
+func TestIgnoredBreakRunsUnlessCompat(t *testing.T) {
 	q := get(t, "qwerty")
 	set := CommonSet(q)
 	res := Type("he\tthe", set, q, keymodel.New(settings.Default()))
+	if len(res.Runs) != 2 || res.Typed != 5 || res.Ignored != 1 {
+		t.Fatalf("default: runs=%d typed=%d ignored=%d", len(res.Runs), res.Typed, res.Ignored)
+	}
+	res = Type("he\tthe", set, q, keymodel.New(settings.Compat()))
 	if len(res.Runs) != 1 || res.Typed != 5 || res.Ignored != 1 {
-		t.Fatalf("runs=%d typed=%d ignored=%d", len(res.Runs), res.Typed, res.Ignored)
+		t.Fatalf("compat: runs=%d typed=%d ignored=%d", len(res.Runs), res.Typed, res.Ignored)
 	}
 	if got := ids(res.Runs[0]); len(got) != 5 || got[1] != "KeyE" || got[2] != "KeyT" {
 		t.Errorf("run = %v", got)
@@ -55,10 +59,10 @@ func TestCaseAndShiftedPunctuationFold(t *testing.T) {
 func TestIgnoredCharacters(t *testing.T) {
 	q := get(t, "qwerty")
 	res := Type("a1b\tc\n-\u00e9'd\r", CommonSet(q), q, keymodel.New(settings.Default()))
-	// Tab and the accented letter are not on any key, so they are skipped
-	// without splitting the run. Newline is the Enter key. The carriage return
-	// is skipped without counting.
-	if res.Typed != 8 || len(res.Runs) != 1 {
+	// Tab and the accented letter are not on any key, so they are skipped and
+	// split the run. Newline is the Enter key. The carriage return is skipped
+	// without counting.
+	if res.Typed != 8 || len(res.Runs) != 3 {
 		t.Errorf("typed=%d runs=%d", res.Typed, len(res.Runs))
 	}
 	if res.Ignored != 2 {

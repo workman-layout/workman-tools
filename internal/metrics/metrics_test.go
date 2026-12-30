@@ -101,11 +101,21 @@ func TestRepeatKeyCompatNotSHU(t *testing.T) {
 	}
 }
 
-func TestPairsSpanIgnoredButNotSpace(t *testing.T) {
-	// A tab is never typed, so e-t is a pair. A space ends the run.
+func TestPairsSpanIgnoredOnlyInCompat(t *testing.T) {
+	// A tab is never typed. By default it ends the run like a space; in compat
+	// e-t is a pair.
 	m := run(t, "qwerty", "he\tthe")
+	if m.Pairs != 3 || m.Bigrams[[2]string{"KeyE", "KeyT"}] != 0 {
+		t.Errorf("default: pairs = %d, want 3 without e-t", m.Pairs)
+	}
+	l, err := layout.Builtin("qwerty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := keymodel.New(settings.Compat())
+	m = Compute(sim.Type("he\tthe", sim.CommonSet(l), l, b), b)
 	if m.Pairs != 4 || m.Bigrams[[2]string{"KeyE", "KeyT"}] != 1 {
-		t.Errorf("pairs = %d, want 4 with e-t", m.Pairs)
+		t.Errorf("compat: pairs = %d, want 4 with e-t", m.Pairs)
 	}
 	m = run(t, "qwerty", "he the")
 	if m.Pairs != 3 || m.Bigrams[[2]string{"KeyE", "KeyT"}] != 0 {

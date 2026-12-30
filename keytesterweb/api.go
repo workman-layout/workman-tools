@@ -3,6 +3,7 @@ package keytesterweb
 import (
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/workman-layout/workman-tools/internal/charmap"
 	"github.com/workman-layout/workman-tools/internal/grades"
@@ -206,22 +207,51 @@ type MetricsResponse struct {
 
 const topBigrams = 10
 
-// Metrics types req.Text on the layout and returns the metrics.
-func Metrics(req MetricsRequest) (MetricsResponse, error) {
-	d := Defaults{Keyboard: req.Keyboard, Layout: req.Layout, Settings: req.Settings}.withDefaults()
+// setup is everything Metrics derives from the choices alone. It is read-only
+// once built, so one is shared by every request with the same choices. The
+// page asks again after each edit, almost always with the same choices.
+type setup struct {
+	board  *keymodel.Board
+	layout *layout.Layout
+	set    map[rune]bool
+}
+
+var (
+	setupMu    sync.Mutex
+	setupCache = map[Defaults]*setup{}
+)
+
+func setupFor(d Defaults) (*setup, error) {
+	setupMu.Lock()
+	defer setupMu.Unlock()
+	if s, ok := setupCache[d]; ok {
+		return s, nil
+	}
 	cfg, err := settings.Builtin(d.Settings)
 	if err != nil {
-		return MetricsResponse{}, err
+		return nil, err
 	}
 	if cfg, err = cfg.WithKeyboard(d.Keyboard); err != nil {
-		return MetricsResponse{}, err
+		return nil, err
 	}
 	l, err := layout.Builtin(d.Layout)
 	if err != nil {
+		return nil, err
+	}
+	s := &setup{board: keymodel.New(cfg), layout: l, set: sim.CommonSet(l)}
+	setupCache[d] = s
+	return s, nil
+}
+
+// Metrics types req.Text on the layout and returns the metrics.
+func Metrics(req MetricsRequest) (MetricsResponse, error) {
+	d := Defaults{Keyboard: req.Keyboard, Layout: req.Layout, Settings: req.Settings}.withDefaults()
+	s, err := setupFor(d)
+	if err != nil {
 		return MetricsResponse{}, err
 	}
-	board := keymodel.New(cfg)
-	m := metrics.Stream(req.Text, sim.CommonSet(l), l, board)
+	board, l := s.board, s.layout
+	m := metrics.Stream(req.Text, s.set, l, board)
 
 	pct := func(name string, v float64) Stat { return Stat{Name: name, Value: v, Unit: "%", Digits: 1} }
 	r := MetricsResponse{

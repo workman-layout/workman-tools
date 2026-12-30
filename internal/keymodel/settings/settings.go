@@ -76,6 +76,11 @@ type Settings struct {
 	// same-hand pair. The old applet did not. Repeats are never same-finger,
 	// rolls, scissors, or lateral stretches.
 	RepeatsSameHand bool
+	// PairsSpanSkipped lets a pair span a skipped character (one not on any
+	// key, such as an em dash), so the letters on either side count as
+	// adjacent. The old applet did. Otherwise a skipped character ends the run
+	// like a space does.
+	PairsSpanSkipped bool
 }
 
 // Default is keytester's own model: 3/4 inch pitch, distances between key
@@ -112,6 +117,8 @@ func Compat() Settings {
 		CurlyQuotes: CurlySkip,
 		EmDash:      EmDashSkip,
 		PairRates:   RatePerKeystroke,
+
+		PairsSpanSkipped: true,
 	}
 }
 

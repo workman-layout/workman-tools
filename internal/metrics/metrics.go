@@ -51,123 +51,134 @@ type Metrics struct {
 }
 
 // Accumulator tallies metrics from a keystroke stream. It implements
-// sim.Sink and keeps only the previous key of the current run.
+// sim.Sink and sim.IndexSink. While streaming it only counts keys, key pairs,
+// and run starts and ends, by key index. Every other metric is a sum over
+// those counts, so Metrics derives them once, in O(keys²) instead of per
+// keystroke.
 type Accumulator struct {
-	m       Metrics
-	b       *keymodel.Board
-	prev    keymodel.Key
-	hasPrev bool
+	b    *keymodel.Board
+	prev int // index of the previous key in the current run, or -1
 
-	// Dense tallies by Key.Idx. They become the Keys and Bigrams maps in Metrics.
-	keys    []int
-	bigrams []int // n*n, indexed prev.Idx*n + k.Idx
-	graded  []bool
-	grade   []float64
+	keys    []int // keystrokes per key
+	bigrams []int // n*n, indexed prev*n + k
+	starts  []int // runs that begin with the key
+	ends    []int // runs that end with the key
 }
 
 // NewAccumulator returns an Accumulator for board b.
 func NewAccumulator(b *keymodel.Board) *Accumulator {
 	n := len(b.Keys)
-	a := &Accumulator{
-		b: b, keys: make([]int, n), bigrams: make([]int, n*n),
-		graded: make([]bool, n), grade: make([]float64, n),
+	return &Accumulator{
+		b: b, prev: -1, keys: make([]int, n), bigrams: make([]int, n*n),
+		starts: make([]int, n), ends: make([]int, n),
 	}
-	for i, k := range b.Keys {
-		a.graded[i] = grades.Graded(k.ID)
-		a.grade[i] = grades.Of(k.ID)
-	}
-	return a
 }
 
 // Key tallies one keystroke.
-func (a *Accumulator) Key(k keymodel.Key) {
-	m, b := &a.m, a.b
-	// Travel follows the old applet: a finger that is followed by a
-	// different finger returns home, and a finger that repeats moves
-	// straight from its previous key. The last key of a run (before a
-	// space) returns home too; EndRun adds that.
-	if !a.hasPrev || a.prev.Finger != k.Finger {
-		if a.hasPrev {
-			m.TravelM += b.HomeMeters(a.prev)
-		}
-		m.TravelM += b.HomeMeters(k)
+func (a *Accumulator) Key(k keymodel.Key) { a.KeyIdx(k.Idx) }
+
+// KeyIdx tallies one keystroke by key index (Key.Idx).
+func (a *Accumulator) KeyIdx(i int) {
+	a.keys[i]++
+	if a.prev < 0 {
+		a.starts[i]++
 	} else {
-		m.TravelM += b.Meters(keymodel.Distance(a.prev, k))
+		a.bigrams[a.prev*len(a.keys)+i]++
 	}
-	a.keys[k.Idx]++
-	m.Finger[k.Finger]++
-	m.Hand[k.Hand()]++
-	m.Row[k.Row]++
-	if k.MiddleColumn() {
-		m.Middle++
-	}
-	if a.graded[k.Idx] {
-		m.StrainSum += a.grade[k.Idx]
-		m.Graded++
-	}
-	if !a.hasPrev {
-		m.HandStrokes++
-		a.prev, a.hasPrev = k, true
-		return
-	}
-	p := a.prev
-	m.Pairs++
-	a.bigrams[p.Idx*len(a.keys)+k.Idx]++
-	switch {
-	case p.Idx == k.Idx:
-		m.RepeatKey++
-	case p.Finger == k.Finger:
-		m.SameFinger++
-	}
-	if p.Hand() == k.Hand() {
-		// A repeated key extends the hand run. It is a same-hand pair only
-		// when the settings say so (the old applet did not count it).
-		if p.Idx == k.Idx {
-			if a.b.Settings.RepeatsSameHand {
-				m.SameHand++
-			}
-		} else {
-			m.SameHand++
-			switch Classify(p, k) {
-			case PairRoll:
-				m.Rolls++
-			case PairScissor:
-				m.Scissors++
-			case PairLSB:
-				m.LSB++
-			}
-		}
-	} else {
-		m.HandStrokes++
-	}
-	a.prev = k
+	a.prev = i
 }
 
 // EndRun finishes the current run. It does nothing if the run is empty.
 func (a *Accumulator) EndRun() {
-	if a.hasPrev {
-		a.m.TravelM += a.b.HomeMeters(a.prev)
-		a.hasPrev = false
+	if a.prev >= 0 {
+		a.ends[a.prev]++
+		a.prev = -1
 	}
 }
 
 // Metrics ends any open run and returns the totals, including c.
 func (a *Accumulator) Metrics(c sim.Counts) Metrics {
 	a.EndRun()
-	m := a.m
+	var m Metrics
+	b := a.b
 	m.Keystrokes, m.Spaces, m.Ignored = c.Typed, c.Spaces, c.Ignored
-	m.PerKeystroke = a.b.Settings.PairRates == settings.RatePerKeystroke
+	m.PerKeystroke = b.Settings.PairRates == settings.RatePerKeystroke
 	n := len(a.keys)
 	m.Keys = make(map[string]int)
 	m.Bigrams = make(map[[2]string]int)
+
+	// Per-key tallies. A run start travels from home to the key, and a run
+	// end returns home (see the pair rule below).
 	for i, v := range a.keys {
-		if v != 0 {
-			m.Keys[a.b.Keys[i].ID] = v
+		if v == 0 {
+			continue
 		}
+		k := b.Keys[i]
+		m.Keys[k.ID] = v
+		m.Finger[k.Finger] += v
+		m.Hand[k.Hand()] += v
+		m.Row[k.Row] += v
+		if k.MiddleColumn() {
+			m.Middle += v
+		}
+		if grades.Graded(k.ID) {
+			m.StrainSum += grades.Of(k.ID) * float64(v)
+			m.Graded += v
+		}
+		m.TravelM += float64(a.starts[i]+a.ends[i]) * b.HomeMeters(k)
+		m.HandStrokes += a.starts[i]
 	}
-	for i, v := range a.bigrams {
-		if v != 0 {
-			m.Bigrams[[2]string{a.b.Keys[i/n].ID, a.b.Keys[i%n].ID}] = v
+
+	// Pair tallies.
+	for pi, row := 0, 0; pi < n; pi++ {
+		if a.keys[pi] == 0 {
+			continue
+		}
+		p := b.Keys[pi]
+		row = pi * n
+		for ki := 0; ki < n; ki++ {
+			v := a.bigrams[row+ki]
+			if v == 0 {
+				continue
+			}
+			k := b.Keys[ki]
+			m.Bigrams[[2]string{p.ID, k.ID}] = v
+			m.Pairs += v
+			// Travel follows the old applet: a finger that is followed by a
+			// different finger returns home, and a finger that repeats moves
+			// straight from its previous key.
+			if p.Finger != k.Finger {
+				m.TravelM += float64(v) * (b.HomeMeters(p) + b.HomeMeters(k))
+			} else {
+				m.TravelM += float64(v) * b.Meters(keymodel.Distance(p, k))
+			}
+			switch {
+			case pi == ki:
+				m.RepeatKey += v
+			case p.Finger == k.Finger:
+				m.SameFinger += v
+			}
+			if p.Hand() == k.Hand() {
+				// A repeated key extends the hand run. It is a same-hand pair only
+				// when the settings say so (the old applet did not count it).
+				if pi == ki {
+					if b.Settings.RepeatsSameHand {
+						m.SameHand += v
+					}
+				} else {
+					m.SameHand += v
+					switch Classify(p, k) {
+					case PairRoll:
+						m.Rolls += v
+					case PairScissor:
+						m.Scissors += v
+					case PairLSB:
+						m.LSB += v
+					}
+				}
+			} else {
+				m.HandStrokes += v
+			}
 		}
 	}
 	return m
@@ -177,7 +188,7 @@ func (a *Accumulator) Metrics(c sim.Counts) Metrics {
 // holding the keystroke stream in memory.
 func Stream(text string, set map[rune]bool, l *layout.Layout, b *keymodel.Board) Metrics {
 	a := NewAccumulator(b)
-	c := sim.Stream(text, set, l, b, a)
+	c := sim.StreamAcc(text, set, l, b, a.keys, a.bigrams, a.starts, a.ends)
 	return a.Metrics(c)
 }
 
