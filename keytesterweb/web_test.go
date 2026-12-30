@@ -1,15 +1,10 @@
 package keytesterweb
 
 import (
-	"context"
 	"encoding/json"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/workman-layout/workman-tools/internal/keygeom"
 	"github.com/workman-layout/workman-tools/internal/keymodel"
@@ -128,88 +123,5 @@ func TestMetricsErrors(t *testing.T) {
 		if _, err := Metrics(req); err == nil {
 			t.Errorf("%+v: no error", req)
 		}
-	}
-}
-
-func TestHandler(t *testing.T) {
-	srv := httptest.NewServer(Handler(Defaults{Layout: "dvorak"}))
-	defer srv.Close()
-
-	get := func(path string) (int, string) {
-		res, err := http.Get(srv.URL + path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		b, _ := io.ReadAll(res.Body)
-		return res.StatusCode, string(b)
-	}
-
-	if code, body := get("/"); code != 200 || !strings.Contains(body, "keytester") {
-		t.Errorf("GET /: %d", code)
-	}
-	if code, _ := get("/app.js"); code != 200 {
-		t.Errorf("GET /app.js: %d", code)
-	}
-	code, body := get("/api/options")
-	var o Options
-	if code != 200 || json.Unmarshal([]byte(body), &o) != nil || o.Defaults.Layout != "dvorak" || o.Defaults.Keyboard != "ansi" {
-		t.Errorf("options: %d %s", code, body)
-	}
-	if code, body := get("/api/keyboard?keyboard=iso&layout=qwerty"); code != 200 || !strings.Contains(body, "IntlBackslash") {
-		t.Errorf("keyboard: %d", code)
-	}
-	if code, body := get("/api/keyboard?layout=nope"); code != 400 || !strings.Contains(body, "error") {
-		t.Errorf("bad layout: %d %s", code, body)
-	}
-
-	post := func(body string) (int, string) {
-		res, err := http.Post(srv.URL+"/api/metrics", "application/json", strings.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer res.Body.Close()
-		b, _ := io.ReadAll(res.Body)
-		return res.StatusCode, string(b)
-	}
-	if code, body := post(`{"text":"hello world","layout":"qwerty"}`); code != 200 || !strings.Contains(body, `"totalKeys":11`) {
-		t.Errorf("metrics: %d %s", code, body)
-	}
-	if code, _ := post(`{not json`); code != 400 {
-		t.Errorf("bad json: %d", code)
-	}
-	if code, _ := post(`{"layout":"nope"}`); code != 400 {
-		t.Errorf("bad layout: %d", code)
-	}
-	if res, err := http.Post(srv.URL+"/", "text/plain", nil); err != nil || res.StatusCode != http.StatusMethodNotAllowed {
-		t.Errorf("POST /: %v %v", res.StatusCode, err)
-	}
-}
-
-func TestServeStopsOnCancel(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	urls := make(chan string, 1)
-	done := make(chan error, 1)
-	go func() { done <- Serve(ctx, "127.0.0.1:0", Defaults{}, func(u string) { urls <- u }) }()
-	url := <-urls
-	res, err := http.Get(url + "api/options")
-	if err != nil || res.StatusCode != 200 {
-		t.Fatalf("GET: %v", err)
-	}
-	res.Body.Close()
-	cancel()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Error(err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Serve did not return")
-	}
-}
-
-func TestServeBadAddr(t *testing.T) {
-	if err := Serve(context.Background(), "not an address", Defaults{}, nil); err == nil {
-		t.Error("no error for a bad address")
 	}
 }

@@ -40,3 +40,5 @@ bin/
 # keytester
 /keytester/keytester
 keytester/corpora/
+
+dist/

@@ -49,6 +49,7 @@ main { max-width: 1500px; margin: 0 auto; padding: 24px; display: grid; grid-tem
 
 /* Keyboard. */
 #board svg { display: block; width: 100%; max-width: 960px; height: auto; margin: 0 auto; user-select: none; }
+#loading { position: fixed; right: 0; bottom: 0; z-index: 100; margin: 0; padding: 6px 12px; background: red; color: #fff; }
 #board .k { transition: fill 0.35s ease-out; }
 #board .k.pressed { fill: var(--press) !important; transition: none; }
 /* Dark keyboard theme. Colored keys carry inline fills, which win over these rules. */

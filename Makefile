@@ -1,11 +1,10 @@
 # Build the tools, run the tests, and render images into out/ and docs/.
 KEYIMAGE := bin/keyimage
 KEYTESTER := bin/keytester
-KEYTESTERWEB := bin/keytesterweb
 # The corpus files (see `make corpora`), comma separated.
 CORPORA := keytester/corpora/don-quixote.txt,keytester/corpora/huckleberry-finn.txt,keytester/corpora/moby-dick.txt,keytester/corpora/sherlock-holmes.txt,keytester/corpora/the-republic.txt,keytester/corpora/tom-sawyer.txt,keytester/corpora/war-of-the-worlds.txt
 
-.PHONY: all build test vet fmt images docs analyze start corpora generate clean
+.PHONY: wasm all build test vet fmt images docs analyze start corpora generate clean
 
 all: test images docs
 
@@ -13,7 +12,6 @@ build:
 	@mkdir -p bin
 	go build -o $(KEYIMAGE) ./keyimage/cmd
 	go build -o $(KEYTESTER) ./keytester/cmd
-	go build -o $(KEYTESTERWEB) ./keytesterweb/cmd
 
 test:
 	go test ./...
@@ -73,10 +71,12 @@ analyze: build
 	$(KEYIMAGE) -keyboard ansi -overlay out/keytester.yaml -outdir out/keytester
 	rm out/keytester.yaml
 
-# Start the key tester web page at http://127.0.0.1:8080/ (override with ADDR=host:port).
-ADDR ?= 127.0.0.1:8080
-start: build
-	$(KEYTESTERWEB) -addr $(ADDR) -open
+# Start the key tester web page at http://127.0.0.1:8080/ (override with HOST and PORT).
+HOST ?= 127.0.0.1
+PORT ?= 8080
+start: wasm
+	@echo "serving http://$(HOST):$(PORT)/ (Ctrl-C to stop)"
+	python3 -m http.server $(PORT) --bind $(HOST) -d dist
 
 # Download the public-domain books from Project Gutenberg into keytester/corpora/ (existing files kept).
 corpora:
@@ -89,3 +89,12 @@ generate:
 
 clean:
 	rm -rf bin out
+
+# The key tester as a static site in dist/: the keyboards are drawn ahead of time (site.json),
+# and the metrics are compiled to WebAssembly.
+wasm:
+	@mkdir -p dist
+	cp -R keytesterweb/static/. dist/
+	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" dist/
+	go run ./keytesterweb/cmd/gensite > dist/site.json
+	GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o dist/keytester.wasm ./keytesterweb/cmd/wasm

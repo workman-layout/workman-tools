@@ -32,11 +32,33 @@ const state = {
 
 // ---- setup ----
 
-async function getJSON(url, init) {
-  const res = await fetch(url, init);
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.error || res.statusText);
+// The keyboards are drawn ahead of time (site.json), so the page works right
+// away. The metrics come from Go compiled to WebAssembly (see keytesterweb/wasm),
+// which loads in the background. Each call returns a JSON string.
+let wasmReady;
+
+function loadWasm() {
+  wasmReady ??= (async () => {
+    const go = new Go();
+    const { instance } = await WebAssembly.instantiateStreaming(fetch("keytester.wasm"), go.importObject);
+    go.run(instance); // runs until the page closes
+  })();
+  return wasmReady;
+}
+
+async function call(fn, ...args) {
+  await loadWasm();
+  const body = JSON.parse(window[fn](...args));
+  if (body.error) throw new Error(body.error);
   return body;
+}
+
+let site;
+
+async function loadSite() {
+  const res = await fetch("site.json");
+  if (!res.ok) throw new Error("could not load site.json: " + res.statusText);
+  site = await res.json();
 }
 
 function saved(name, fallback, allowed) {
@@ -58,7 +80,12 @@ function markLayout() {
 }
 
 async function init() {
-  const opts = await getJSON("/api/options");
+  loadWasm().then(() => $("loading").remove(), (err) => {
+    $("loading").remove();
+    showHint("Could not load the metrics: " + err.message, true);
+  });
+  await loadSite();
+  const opts = site.options;
   state.layout = saved("layout", opts.defaults.layout, opts.layouts);
   state.color = saved("color", "usage", colorModes.map((m) => m.id));
 
@@ -124,12 +151,13 @@ async function init() {
   // The header is fixed to the top; the left panel sticks just below it.
   new ResizeObserver(() => document.documentElement.style.setProperty("--header-h", $("top").offsetHeight + "px")).observe($("top"));
   await loadKeyboard();
+  // Until the first real result, show the metrics of an empty text (all zeros).
+  if (Object.keys(state.lastStats).length === 0) renderMetrics(site.empty);
 }
 
 async function loadKeyboard() {
   try {
-    const q = new URLSearchParams({ keyboard: state.keyboard, layout: state.layout });
-    const kb = await getJSON("/api/keyboard?" + q);
+    const kb = site.keyboards[state.layout];
     $("board").innerHTML = kb.svg;
     state.keys = kb.keys;
     state.fingers = kb.fingers;
@@ -283,11 +311,7 @@ function scheduleMetrics(delay) {
 async function fetchMetrics() {
   const mine = ++seq;
   try {
-    const m = await getJSON("/api/metrics", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: state.text, layout: state.layout, keyboard: state.keyboard }),
-    });
+    const m = await call("ktMetrics", JSON.stringify({ text: state.text, layout: state.layout, keyboard: state.keyboard }));
     if (mine !== seq) return; // a newer request is in flight
     renderMetrics(m);
   } catch (err) {

@@ -51,15 +51,16 @@ bin/keytester analyze -layout workman,dvorak,colemak,qwerty -text keytester/corp
 ### keytesterweb
 
 ```sh
-make start                      # build, start the server, and open http://127.0.0.1:8080/
-bin/keytesterweb -addr 127.0.0.1:8080 -layout colemak
+make start                      # build the site into dist/, serve it, and open http://127.0.0.1:8080/
+make start PORT=9000            # HOST and PORT are configurable
+make wasm                       # just build the static site into dist/
 ```
 
-`keytesterweb` hosts a single page with the keyboard front and center. Keys light up as you type, and the metrics (same finger, rolls, scissors, finger and row load, travel, strain, and top pairs) update live from the text you type. The page shows an ANSI keyboard, with buttons to switch layouts (workman-p is left out) and to color the keys by usage (the default), by finger, or by key strain grade. Flags: `-addr` (default `127.0.0.1:8080`), `-open`, `-layout` (the starting layout).
+`keytesterweb` is a single static page with the keyboard front and center. Keys light up as you type, and the metrics (same finger, rolls, scissors, finger and row load, travel, strain, and top pairs) update live from the text you type. The page shows an ANSI keyboard, with buttons to switch layouts (workman-p is left out) and to color the keys by usage (the default), by finger, or by key strain grade.
 
 The page reads the physical key you press, and lights up the key at that position on the chosen layout. The text is what that layout would type there. This works whatever layout your OS uses, so you can preview Colemak while your OS is set to Workman. A read-only text area shows what was typed (Ctrl/Cmd+A selects just that text, and you can paste text into it). The metrics sit in a left panel: the headline numbers, then the left/right hand split, finger load, and row shares. The top pairs are under the text area. The Help button in the header explains every term. Backspace removes the last character from the text the metrics are computed from.
 
-The code is in `keytesterweb/` (a JSON API and an embedded page, with no build step). `make start` takes `ADDR=host:port`.
+The code is in `keytesterweb/` (the page in `static/`, and the keyboards drawn ahead of time by `cmd/gensite/`, and the metrics in `api.go` compiled to WebAssembly by `cmd/wasm/`). The site in `dist/` is static, so any file server can host it.
 
 Notes on how the numbers are produced:
 

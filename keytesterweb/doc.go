@@ -3,7 +3,7 @@
 // computed from the text.
 //
 // The page works out which physical key was pressed in the browser. The Go
-// side draws the keyboard (Keyboard), computes metrics (Metrics), and serves
-// both over a small JSON API (Handler, Serve). Keyboard and Metrics are plain
-// functions of plain values, so they can also be called from a WASM build.
+// side draws the keyboard (Keyboard) and computes metrics (Metrics). It is
+// compiled to WebAssembly (see cmd/wasm) and runs in the page, so
+// the site is static and needs no server.
 package keytesterweb
