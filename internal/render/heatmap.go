@@ -5,8 +5,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/workman-layout/workman-tools/keyimage/internal/keyboard"
-	"github.com/workman-layout/workman-tools/keyimage/internal/overlay"
+	"github.com/workman-layout/workman-tools/internal/keygeom"
+	"github.com/workman-layout/workman-tools/internal/overlay"
 )
 
 // Heatmap levels of the summed intensity field. Each level is drawn as a filled,
@@ -20,7 +20,7 @@ const (
 )
 
 // writeHeatmap draws the contour bands of one heatmap layer.
-func writeHeatmap(b *strings.Builder, kb *keyboard.Keyboard, layer overlay.HeatmapLayer, u float64) {
+func writeHeatmap(b *strings.Builder, kb *keygeom.Keyboard, layer overlay.HeatmapLayer, u float64) {
 	type src struct{ x, y, amp float64 }
 	var srcs []src
 	for _, k := range kb.Keys {

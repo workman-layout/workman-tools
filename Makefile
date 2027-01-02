@@ -1,33 +1,90 @@
-# Render every layout on every keyboard, plus example overlays, into out/ for inspection.
-KEYIMAGE := bin/keyimage
-FLAGS ?=  # extra keyimage flags, e.g. FLAGS="-symbols text"
+KEYIMAGE := go run ./keyimage/cmd
+KEYTESTER := go run ./keytester/cmd
 
-.PHONY: all images build clean docs
+CORPORA := keytester/corpora/don-quixote.txt,keytester/corpora/huckleberry-finn.txt,keytester/corpora/moby-dick.txt,keytester/corpora/sherlock-holmes.txt,keytester/corpora/the-republic.txt,keytester/corpora/tom-sawyer.txt,keytester/corpora/war-of-the-worlds.txt
+
+.PHONY: wasm all test vet fmt images docs analyze start corpora generate clean
+
 all: images docs
 
-images: build
-	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout colemak -o out/ansi-colemak.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout dvorak -o out/ansi-dvorak.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout qwerty -o out/ansi-qwerty.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout workman -o out/ansi-workman.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout workman-p -o out/ansi-workman-p.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ortho -layout colemak -o out/ortho-colemak.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ortho -layout dvorak -o out/ortho-dvorak.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ortho -layout qwerty -o out/ortho-qwerty.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ortho -layout workman -o out/ortho-workman.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ortho -layout workman-p -o out/ortho-workman-p.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout workman -overlay keyimage/examples/rainbow.yaml -o out/workman-rainbow.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout workman -overlay keyimage/examples/heatmap.yaml -o out/workman-heatmap.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout workman -overlay keyimage/examples/heatfill.yaml -o out/workman-heatfill.svg
 
-docs: build
+# Every layout on every keyboard, the example overlays, and the debug views.
+images:
+	@mkdir -p out/keyimage
+	$(KEYIMAGE) -keyboard ansi -layout colemak -o out/keyimage/ansi-colemak.svg
+	$(KEYIMAGE) -keyboard ansi -layout dvorak -o out/keyimage/ansi-dvorak.svg
+	$(KEYIMAGE) -keyboard ansi -layout norman -o out/keyimage/ansi-norman.svg
+	$(KEYIMAGE) -keyboard ansi -layout qwerty -o out/keyimage/ansi-qwerty.svg
+	$(KEYIMAGE) -keyboard ansi -layout workman -o out/keyimage/ansi-workman.svg
+	$(KEYIMAGE) -keyboard ansi -layout workman-p -o out/keyimage/ansi-workman-p.svg
+	$(KEYIMAGE) -keyboard iso -layout colemak -o out/keyimage/iso-colemak.svg
+	$(KEYIMAGE) -keyboard iso -layout dvorak -o out/keyimage/iso-dvorak.svg
+	$(KEYIMAGE) -keyboard iso -layout norman -o out/keyimage/iso-norman.svg
+	$(KEYIMAGE) -keyboard iso -layout qwerty -o out/keyimage/iso-qwerty.svg
+	$(KEYIMAGE) -keyboard iso -layout workman -o out/keyimage/iso-workman.svg
+	$(KEYIMAGE) -keyboard iso -layout workman-p -o out/keyimage/iso-workman-p.svg
+	$(KEYIMAGE) -keyboard applet -layout colemak -o out/keyimage/applet-colemak.svg
+	$(KEYIMAGE) -keyboard applet -layout dvorak -o out/keyimage/applet-dvorak.svg
+	$(KEYIMAGE) -keyboard applet -layout norman -o out/keyimage/applet-norman.svg
+	$(KEYIMAGE) -keyboard applet -layout qwerty -o out/keyimage/applet-qwerty.svg
+	$(KEYIMAGE) -keyboard applet -layout workman -o out/keyimage/applet-workman.svg
+	$(KEYIMAGE) -keyboard applet -layout workman-p -o out/keyimage/applet-workman-p.svg
+	$(KEYIMAGE) -keyboard ortho -layout colemak -o out/keyimage/ortho-colemak.svg
+	$(KEYIMAGE) -keyboard ortho -layout dvorak -o out/keyimage/ortho-dvorak.svg
+	$(KEYIMAGE) -keyboard ortho -layout norman -o out/keyimage/ortho-norman.svg
+	$(KEYIMAGE) -keyboard ortho -layout qwerty -o out/keyimage/ortho-qwerty.svg
+	$(KEYIMAGE) -keyboard ortho -layout workman -o out/keyimage/ortho-workman.svg
+	$(KEYIMAGE) -keyboard ortho -layout workman-p -o out/keyimage/ortho-workman-p.svg
+	$(KEYIMAGE) -keyboard ansi -layout workman -overlay keyimage/examples/rainbow.yaml -o out/keyimage/workman-rainbow.svg
+	$(KEYIMAGE) -keyboard ansi -layout workman -overlay keyimage/examples/heatmap.yaml -o out/keyimage/workman-heatmap.svg
+	$(KEYIMAGE) -keyboard ansi -layout workman -overlay keyimage/examples/heatfill.yaml -o out/keyimage/workman-heatfill.svg
+	$(KEYIMAGE) -keyboard ansi -layout workman -debug -o out/keyimage/ansi-workman-debug.svg
+	$(KEYIMAGE) -keyboard iso -layout workman -debug -o out/keyimage/iso-workman-debug.svg
+	$(KEYIMAGE) -keyboard applet -layout workman -debug -settings compat -o out/keyimage/applet-workman-debug.svg
+
+# The images used in README.md.
+docs:
 	@mkdir -p docs
-	$(KEYIMAGE) $(FLAGS) -keyboard ansi -layout workman -o docs/workman.svg
-	$(KEYIMAGE) $(FLAGS) -keyboard ortho -layout workman -o docs/workman-ortho.svg
+	$(KEYIMAGE) -keyboard ansi -layout workman -o docs/workman.svg
+	$(KEYIMAGE) -keyboard ortho -layout workman -o docs/workman-ortho.svg
 
-build:
-	@mkdir -p bin out
-	go build -o $(KEYIMAGE) ./keyimage/cmd
+# Download the public-domain books from Project Gutenberg into keytester/corpora/.
+corpora:
+	keytester/scripts/fetch-corpora.sh
+
+# One keyboard per layout in out/keytester/, shaded by how often each key is used in the corpora.
+analyze:
+	@mkdir -p out
+	$(KEYTESTER) analyze -layout qwerty,dvorak,colemak,norman,workman -text $(CORPORA) -format heatfill > out/keytester.yaml
+	$(KEYIMAGE) -keyboard ansi -overlay out/keytester.yaml -outdir out/keytester
+	rm out/keytester.yaml
+
+# Start the key tester web page at http://127.0.0.1:8080/ (override with HOST and PORT).
+HOST ?= 127.0.0.1
+PORT ?= 8080
+start: wasm
+	@echo "serving http://$(HOST):$(PORT)/ (Ctrl-C to stop)"
+	python3 -m http.server $(PORT) --bind $(HOST) -d dist
+
+# The key tester as a static site in dist/. Metrics are compiled to WebAssembly.
+wasm:
+	@mkdir -p dist
+	cp -R keytesterweb/static/. dist/
+	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" dist/
+	go run ./keytesterweb/cmd/gensite > dist/site.json
+	GOOS=js GOARCH=wasm go build -ldflags="-s -w" -o dist/keytester.wasm ./keytesterweb/cmd/wasm
+
+test:
+	go test ./...
+
+vet:
+	go vet ./...
+
+fmt:
+	gofmt -w .
+
+generate:
+	go generate ./...
 
 clean:
-	rm -rf bin out
+	rm -rf out
