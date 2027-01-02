@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/workman-layout/workman-tools/internal/corpus"
 	"github.com/workman-layout/workman-tools/internal/keymodel"
 	"github.com/workman-layout/workman-tools/internal/keymodel/settings"
 	"github.com/workman-layout/workman-tools/internal/layout"
@@ -122,7 +123,7 @@ func (in *inputs) compute(each func(path string, cols []report.Column)) ([]metri
 			fmt.Fprintln(in.stderr, "keytester:", err)
 			return nil, false
 		}
-		body := string(data)
+		body := corpus.Unwrap(string(data))
 		cols := make([]report.Column, len(in.layouts))
 		for i, l := range in.layouts {
 			m := metrics.Stream(body, in.set, l, in.board)

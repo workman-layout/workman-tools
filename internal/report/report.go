@@ -46,26 +46,27 @@ func Table(w io.Writer, title string, cols []Column, b *keymodel.Board) {
 		return out
 	}
 	rows := []row{
-		{"Finger travel (m)", vals(func(m metrics.Metrics) float64 { return m.TravelM }), "%.1f", -1},
+		{"Finger travel (m)", vals(func(m metrics.Metrics) float64 { return m.TravelM }), "%.2f", -1},
 		{"Same finger (SFU) %", vals(metrics.Metrics.SFUPct), "%.2f", 0},
-		{"Keystrokes per SFU", vals(metrics.Metrics.KeystrokesPerSFU), "%.1f", 0},
+		{"Keystrokes per SFU", vals(metrics.Metrics.KeystrokesPerSFU), "%.2f", 0},
 		{"Same hand (SHU) %", vals(metrics.Metrics.SHUPct), "%.2f", 0},
 		{"Keystrokes per hand stroke", vals(metrics.Metrics.MeanHandRun), "%.2f", 0},
-		{"Middle columns %", vals(metrics.Metrics.MiddlePct), "%.1f", -1},
-		{"Rolls %", vals(metrics.Metrics.RollPct), "%.2f", 0},
+		{"Middle columns %", vals(metrics.Metrics.MiddlePct), "%.2f", -1},
+		{"Rolls in %", vals(metrics.Metrics.RollInPct), "%.2f", 0},
+		{"Rolls out %", vals(metrics.Metrics.RollOutPct), "%.2f", 0},
 		{"Scissors %", vals(metrics.Metrics.ScissorPct), "%.2f", 0},
 		{"Lateral stretches %", vals(metrics.Metrics.LSBPct), "%.2f", 0},
 		{"Avg key strain (1-5)", vals(metrics.Metrics.AvgStrain), "%.2f", -1},
-		{"Left hand %", vals(func(m metrics.Metrics) float64 { return m.HandPct(fingers.Left) }), "%.1f", 0},
-		{"Right hand %", vals(func(m metrics.Metrics) float64 { return m.HandPct(fingers.Right) }), "%.1f", 0},
-		{"Number row %", vals(func(m metrics.Metrics) float64 { return m.RowPct(keymodel.RowNumber) }), "%.1f", 0},
-		{"Top row %", vals(func(m metrics.Metrics) float64 { return m.RowPct(keymodel.RowTop) }), "%.1f", 0},
-		{"Home row %", vals(func(m metrics.Metrics) float64 { return m.RowPct(keymodel.RowHome) }), "%.1f", 0},
-		{"Bottom row %", vals(func(m metrics.Metrics) float64 { return m.RowPct(keymodel.RowBottom) }), "%.1f", 0},
+		{"Left hand %", vals(func(m metrics.Metrics) float64 { return m.HandPct(fingers.Left) }), "%.2f", 0},
+		{"Right hand %", vals(func(m metrics.Metrics) float64 { return m.HandPct(fingers.Right) }), "%.2f", 0},
+		{"Number row %", vals(func(m metrics.Metrics) float64 { return m.RowPct(keymodel.RowNumber) }), "%.2f", 0},
+		{"Top row %", vals(func(m metrics.Metrics) float64 { return m.RowPct(keymodel.RowTop) }), "%.2f", 0},
+		{"Home row %", vals(func(m metrics.Metrics) float64 { return m.RowPct(keymodel.RowHome) }), "%.2f", 0},
+		{"Bottom row %", vals(func(m metrics.Metrics) float64 { return m.RowPct(keymodel.RowBottom) }), "%.2f", 0},
 	}
 	for f := fingers.Finger(0); f < fingers.Count; f++ {
 		f := f
-		rows = append(rows, row{f.String() + " %", vals(func(m metrics.Metrics) float64 { return m.FingerPct(f) }), "%.1f", 0})
+		rows = append(rows, row{f.String() + " %", vals(func(m metrics.Metrics) float64 { return m.FingerPct(f) }), "%.2f", 0})
 	}
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
@@ -102,10 +103,19 @@ func Table(w io.Writer, title string, cols []Column, b *keymodel.Board) {
 		fmt.Fprintln(w, "\n* lowest of the layouts compared (travel, strain, and middle columns only)")
 	}
 
-	// Same-finger bigrams: the main contributors to SFU.
+	topBigrams(w, "same-finger", cols, b, func(bg metrics.Bigram) bool { return bg.SameFinger })
+	topBigrams(w, "inward roll", cols, b, func(bg metrics.Bigram) bool { return bg.RollIn })
+	topBigrams(w, "outward roll", cols, b, func(bg metrics.Bigram) bool { return bg.RollOut })
+	topBigrams(w, "scissor", cols, b, func(bg metrics.Bigram) bool { return bg.Scissor })
+	topBigrams(w, "lateral-stretch", cols, b, func(bg metrics.Bigram) bool { return bg.LSB })
+}
+
+// topBigrams writes the ten most frequent bigrams of one kind, per layout,
+// each as a percent of pairs.
+func topBigrams(w io.Writer, kind string, cols []Column, b *keymodel.Board, only func(metrics.Bigram) bool) {
 	const topN = 10
-	fmt.Fprintf(w, "\nTop %d same-finger bigrams (%% of pairs)\n", topN)
-	tw = tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	fmt.Fprintf(w, "\nTop %d %s bigrams (%% of pairs)\n", topN, kind)
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprint(tw, "Rank")
 	for _, c := range cols {
 		fmt.Fprintf(tw, "\t%s", c.Layout.Name)
@@ -113,7 +123,7 @@ func Table(w io.Writer, title string, cols []Column, b *keymodel.Board) {
 	fmt.Fprintln(tw)
 	tops := make([][]metrics.Bigram, len(cols))
 	for i, c := range cols {
-		tops[i] = c.Metrics.TopBigrams(b, topN, func(bg metrics.Bigram) bool { return bg.SameFinger })
+		tops[i] = c.Metrics.TopBigrams(b, topN, only)
 	}
 	for rank := 0; rank < topN; rank++ {
 		fmt.Fprintf(tw, "%d", rank+1)

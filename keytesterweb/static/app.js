@@ -377,8 +377,7 @@ function renderMetrics(m) {
   renderFingers(m.fingers);
   renderHands(m.hands);
   renderRows(m.rows);
-  pairs($("sfb"), m.sameFingerBigrams);
-  pairs($("bigrams"), m.bigrams);
+  pairTable([m.bigrams, m.sameFingerBigrams, m.rollInBigrams, m.rollOutBigrams, m.scissorBigrams, m.lsbBigrams]);
 }
 
 // Hands: one bar, 100% wide, split between the left and right hand.
@@ -425,15 +424,27 @@ function renderFingers(stats) {
   }));
 }
 
-function pairs(root, list) {
-  root.replaceChildren(...list.map((b) => {
-    const li = document.createElement("li");
-    const c = document.createElement("code");
-    c.textContent = b.label;
-    li.append(c, ` ${fixed(b.pct, 2)}% (${b.count})`);
-    return li;
+// Top pairs: one column per kind of pair, ten ranked rows.
+function pairTable(lists) {
+  const n = 10;
+  $("pairrows").replaceChildren(...Array.from({ length: n }, (_, i) => {
+    const tr = document.createElement("tr");
+    tr.append(Object.assign(document.createElement("th"), { textContent: i + 1 }));
+    for (const list of lists) {
+      const td = document.createElement("td");
+      const b = list[i];
+      if (b) {
+        const c = document.createElement("code");
+        c.textContent = b.label;
+        td.append(c, ` ${fixed(b.pct, 2)}%`);
+      } else {
+        td.textContent = "-";
+        td.className = "none";
+      }
+      tr.append(td);
+    }
+    return tr;
   }));
-  if (list.length === 0) root.innerHTML = '<li class="none">No data yet</li>';
 }
 
 // ---- key colors ----

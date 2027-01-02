@@ -3,30 +3,31 @@ sample.txt
 102 total keys (18 spaces), 0 characters ignored, 65 adjacent pairs
 
 Metric                      qwerty  dvorak  colemak  workman
-Finger travel (m)           2.9     1.6     1.8      1.6 *
-Same finger (SFU) %         9.23    4.62    4.62     6.15
-Keystrokes per SFU          14.0    28.0    28.0     21.0
+Finger travel (m)           2.85    1.65    1.80     1.63 *
+Same finger (SFU) %         5.88    2.94    2.94     3.92
+Keystrokes per SFU          17.00   34.00   34.00    25.50
 Same hand (SHU) %           33.85   32.31   41.54    40.00
 Keystrokes per hand stroke  1.35    1.33    1.47     1.45
-Middle columns %            26.2    13.1    17.9     9.5 *
-Rolls %                     18.46   24.62   23.08    26.15
-Scissors %                  3.08    0.00    1.54     1.54
-Lateral stretches %         0.00    0.00    9.23     3.08
+Middle columns %            26.19   13.10   17.86    9.52 *
+Rolls in %                  9.23    18.46   7.69     7.69
+Rolls out %                 9.23    6.15    15.38    18.46
+Scissors %                  1.54    0.00    1.54     1.54
+Lateral stretches %         1.54    0.00    9.23     3.08
 Avg key strain (1-5)        2.57    1.96    2.07     1.92 *
-Left hand %                 50.0    46.4    39.3     47.6
-Right hand %                50.0    53.6    60.7     52.4
-Number row %                0.0     0.0     0.0      0.0
-Top row %                   48.8    19.0    19.0     23.8
-Home row %                  28.6    61.9    63.1     59.5
-Bottom row %                22.6    19.0    17.9     16.7
-LeftPinky %                 6.0     4.8     6.0      6.0
-LeftRing %                  9.5     11.9    8.3      9.5
-LeftMiddle %                19.0    16.7    7.1      16.7
-LeftIndex %                 15.5    13.1    17.9     15.5
-RightIndex %                25.0    21.4    22.6     13.1
-RightMiddle %               4.8     10.7    17.9     17.9
-RightRing %                 11.9    10.7    6.0      14.3
-RightPinky %                8.3     10.7    14.3     7.1
+Left hand %                 50.00   46.43   39.29    47.62
+Right hand %                50.00   53.57   60.71    52.38
+Number row %                0.00    0.00    0.00     0.00
+Top row %                   48.81   19.05   19.05    23.81
+Home row %                  28.57   61.90   63.10    59.52
+Bottom row %                22.62   19.05   17.86    16.67
+LeftPinky %                 5.95    4.76    5.95     5.95
+LeftRing %                  9.52    11.90   8.33     9.52
+LeftMiddle %                19.05   16.67   7.14     16.67
+LeftIndex %                 15.48   13.10   17.86    15.48
+RightIndex %                25.00   21.43   22.62    13.10
+RightMiddle %               4.76    10.71   17.86    17.86
+RightRing %                 11.90   10.71   5.95     14.29
+RightPinky %                8.33    10.71   14.29    7.14
 
 * lowest of the layouts compared (travel, strain, and middle columns only)
 
@@ -42,4 +43,60 @@ Rank  qwerty   dvorak   colemak  workman
 8     -        -        -        -
 9     -        -        -        -
 10    -        -        -        -
+
+
+Top 10 inward roll bigrams (% of pairs)
+Rank  qwerty   dvorak   colemak  workman
+1     ER 3.08  TH 6.15  ON 3.08  ON 3.08
+2     ON 3.08  WH 1.54  AP 1.54  EN 1.54
+3     SE 1.54  AP 1.54  EN 1.54  PE 1.54
+4     WE 1.54  AY 1.54  EM 1.54  SH 1.54
+5     -        JU 1.54  -        -
+6     -        RH 1.54  -        -
+7     -        OX 1.54  -        -
+8     -        QU 1.54  -        -
+9     -        SH 1.54  -        -
+10    -        -        -        -
+
+
+Top 10 outward roll bigrams (% of pairs)
+Rank  qwerty   dvorak   colemak  workman
+1     HO 1.54  WN 1.54  PS 3.08  TH 6.15
+2     MO 1.54  E, 1.54  BR 1.54  MA 1.54
+3     MP 1.54  BR 1.54  HO 1.54  HA 1.54
+4     M; 1.54  PE 1.54  UI 1.54  UI 1.54
+5     NO 1.54  -        NE 1.54  NE 1.54
+6     UI 1.54  -        NO 1.54  NO 1.54
+7     -        -        E/ 1.54  E/ 1.54
+8     -        -        M; 1.54  WH 1.54
+9     -        -        MO 1.54  FO 1.54
+10    -        -        -        -
+
+
+Top 10 scissor bigrams (% of pairs)
+Rank  qwerty   dvorak  colemak  workman
+1     VE 1.54  -       UM 1.54  /P 1.54
+2     -        -       -        -
+3     -        -       -        -
+4     -        -       -        -
+5     -        -       -        -
+6     -        -       -        -
+7     -        -       -        -
+8     -        -       -        -
+9     -        -       -        -
+10    -        -       -        -
+
+
+Top 10 lateral-stretch bigrams (% of pairs)
+Rank  qwerty   dvorak  colemak  workman
+1     BE 1.54  -       HE 7.69  BR 1.54
+2     -        -       JU 1.54  JU 1.54
+3     -        -       -        -
+4     -        -       -        -
+5     -        -       -        -
+6     -        -       -        -
+7     -        -       -        -
+8     -        -       -        -
+9     -        -       -        -
+10    -        -       -        -
 

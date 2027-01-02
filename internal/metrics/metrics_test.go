@@ -39,12 +39,12 @@ func TestSFUFuelWorkman(t *testing.T) {
 	if m.Keystrokes != 4 || m.Pairs != 3 || m.SameFinger != 1 {
 		t.Errorf("%+v", m)
 	}
-	if !near(m.SFUPct(), 100.0/3) || !near(m.KeystrokesPerSFU(), 4) {
+	if !near(m.SFUPct(), 25) || !near(m.KeystrokesPerSFU(), 4) {
 		t.Errorf("SFU %v per %v", m.SFUPct(), m.KeystrokesPerSFU())
 	}
 }
 
-// Under compat, pair rates divide by keystrokes, as the old applet did. A
+// Under compat, pair rates (except SFU) divide by keystrokes, as the old applet did. A
 // text where every pair is same-hand or same-finger shows the difference.
 func TestPairRatesDenominator(t *testing.T) {
 	cb := keymodel.New(settings.Compat())
@@ -59,8 +59,9 @@ func TestPairRatesDenominator(t *testing.T) {
 	}{
 		{"asdf asdf asdf", 100, 75, false},
 		{"as as as", 100, 50, false},
-		{"edcd edcd edcd", 100, 75, true},
-		{"ed ed ed", 100, 50, true},
+		// SFU always divides by total keystrokes, spaces included.
+		{"edcd edcd edcd", 100 * 9.0 / 14, 100 * 9.0 / 14, true},
+		{"ed ed ed", 37.5, 37.5, true},
 	} {
 		def := run(t, "qwerty", c.text)
 		old := Compute(sim.Type(c.text, sim.CommonSet(l), l, cb), cb)
@@ -78,7 +79,7 @@ func TestPairRatesDenominator(t *testing.T) {
 
 func TestRepeatKeyIsSHUNotSFU(t *testing.T) {
 	m := run(t, "qwerty", "ll")
-	if m.Pairs != 1 || m.RepeatKey != 1 || m.SameFinger != 0 || m.SameHand != 1 || m.Rolls != 0 {
+	if m.Pairs != 1 || m.RepeatKey != 1 || m.SameFinger != 0 || m.SameHand != 1 || m.RollsIn+m.RollsOut != 0 {
 		t.Errorf("%+v", m)
 	}
 	// Doubles do not lower the same-hand rate: both words are one-handed.
@@ -335,20 +336,34 @@ func TestClassifyQWERTYExamples(t *testing.T) {
 		a, b string
 		want PairKind
 	}{
-		{"KeyE", "KeyR", PairRoll},    // inward roll
-		{"KeyR", "KeyE", PairRoll},    // outward roll
-		{"KeyS", "KeyD", PairRoll},    // adjacent fingers, same row
+		{"KeyE", "KeyR", PairRollIn},  // toward the index finger
+		{"KeyR", "KeyE", PairRollOut}, // away from the index finger
+		{"KeyS", "KeyD", PairRollIn},  // adjacent fingers, same row
+		{"KeyK", "KeyJ", PairRollIn},  // right hand: toward the index finger
+		{"KeyJ", "KeyK", PairRollOut},
 		{"KeyE", "KeyX", PairScissor}, // middle top, ring bottom
+		{"KeyQ", "KeyC", PairRollIn},  // columns 1 and 3 are not adjacent: not a scissor
+		{"KeyC", "KeyQ", PairRollOut}, // order does not matter
 		{"KeyX", "KeyE", PairScissor}, // order does not matter
 		{"KeyE", "KeyC", PairOther},   // same finger
-		{"KeyB", "KeyE", PairScissor}, // index bottom, middle top
+		{"KeyE", "KeyV", PairScissor}, // middle top, index bottom
+		{"KeyI", "KeyM", PairScissor}, // right hand, columns 8 and 7
+		{"KeyB", "KeyE", PairLSB},     // columns 5 and 3: not a scissor
 		{"KeyG", "KeyE", PairLSB},
 		{"KeyT", "KeyE", PairLSB},
-		{"KeyR", "KeyE", PairRoll},   // not a stretch
-		{"KeyE", "KeyJ", PairOther},  // different hands
-		{"KeyL", "KeyL", PairOther},  // repeated key
-		{"KeyW", "KeyD", PairRoll},   // ring top, middle home: not a full scissor
-		{"Digit2", "KeyD", PairRoll}, // number row never counts as a scissor
+		{"KeyT", "KeyW", PairRollOut}, // columns 5 and 2:
+		{"KeyY", "KeyI", PairLSB},     // columns 6 and 8
+		{"KeyH", "KeyO", PairRollOut}, // columns 6 and 9
+		{"KeyT", "KeyS", PairRollOut}, // columns 5 and 2
+		{"KeyT", "KeyA", PairRollOut}, // columns 5 and 1
+		{"Digit5", "KeyE", PairOther}, // number row pairs are never classified
+		{"Digit3", "KeyT", PairOther},
+		{"KeyU", "KeyI", PairRollOut}, // columns 7 and 8
+		{"KeyR", "KeyG", PairOther},   // never: same finger
+		{"KeyE", "KeyJ", PairOther},   // different hands
+		{"KeyL", "KeyL", PairOther},   // repeated key
+		{"KeyW", "KeyD", PairRollIn},  // ring top, middle home: not a scissor
+		{"Digit2", "KeyD", PairOther},
 	}
 	for _, c := range cases {
 		if got := Classify(key(c.a), key(c.b)); got != c.want {
@@ -358,16 +373,16 @@ func TestClassifyQWERTYExamples(t *testing.T) {
 }
 
 func TestPairKindCounts(t *testing.T) {
-	// e-r roll, r-e roll, e-x scissor, x-e scissor... and "te" is a stretch.
+	// e-r inward roll, r-e outward roll, e-x scissor, and "te" is a stretch.
 	m := run(t, "qwerty", "erex")
-	if m.Pairs != 3 || m.Rolls != 2 || m.Scissors != 1 || m.LSB != 0 {
+	if m.Pairs != 3 || m.RollsIn != 1 || m.RollsOut != 1 || m.Scissors != 1 || m.LSB != 0 {
 		t.Errorf("%+v", m)
 	}
 	m = run(t, "qwerty", "te")
-	if m.LSB != 1 || m.Rolls != 0 {
+	if m.LSB != 1 || m.RollsIn+m.RollsOut != 0 {
 		t.Errorf("%+v", m)
 	}
-	if m.Rolls+m.Scissors+m.LSB+m.SameFinger > m.SameHand+m.SameFinger {
+	if m.RollsIn+m.RollsOut+m.Scissors+m.LSB+m.SameFinger > m.SameHand+m.SameFinger {
 		t.Errorf("buckets exceed same-hand pairs: %+v", m)
 	}
 }

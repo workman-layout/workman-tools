@@ -88,11 +88,14 @@ main { max-width: 1500px; margin: 0 auto; padding: 24px; display: grid; grid-tem
 #hint { padding: 6px 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 #hint:empty { display: none; }
 
-#pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px 12px; }
+#pairs { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px 12px; overflow-x: auto; }
+#pairs table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#pairs th, #pairs td { text-align: left; padding: 3px 8px 3px 0; white-space: nowrap; }
+#pairs thead th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }
+#pairs tbody th { color: var(--muted); font-weight: 400; }
+#pairs code { font-weight: 600; }
+#pairs .none { color: var(--muted); }
 h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 10px 0 6px; }
-ol { margin: 0; padding-left: 1.6em; font-variant-numeric: tabular-nums; }
-ol code { font-weight: 600; }
-ol .none { list-style: none; margin-left: -1.6em; color: var(--muted); }
 
 #counts { padding: 6px 4px 0; color: var(--muted); font-size: 12px; }
 .error { color: #c0392b; }

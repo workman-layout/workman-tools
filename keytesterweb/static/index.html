@@ -37,8 +37,10 @@
       <div id="hint"></div>
     </section>
     <section id="pairs">
-      <div><h2>Top same-finger pairs</h2><ol id="sfb"></ol></div>
-      <div><h2>Top pairs</h2><ol id="bigrams"></ol></div>
+      <table>
+        <thead><tr><th></th><th>All pairs</th><th>Same finger</th><th>Inward rolls</th><th>Outward rolls</th><th>Scissors</th><th>Lateral stretches</th></tr></thead>
+        <tbody id="pairrows"></tbody>
+      </table>
     </section>
   </div>
 </main>
@@ -65,7 +67,7 @@
     </dl>
 
     <h2>Stats</h2>
-    <p>A <em>pair</em> is two keystrokes in a row. Spaces break pairs. Percentages are of keystrokes, not counting spaces.</p>
+    <p>A <em>pair</em> is two keystrokes in a row. Spaces break pairs. Pair stats (same finger, same hand, rolls, scissors, and lateral stretches) are percentages of pairs. Finger, hand, and row shares are percentages of keystrokes, not counting spaces.</p>
     <dl>
       <dt>Finger travel</dt><dd>Total finger movement, in meters. Fingers return to the home row when another finger types next.</dd>
       <dt>Same finger (SFU)</dt><dd>Pairs typed by one finger on two different keys. Lower is better (e.g., <code>ec</code>, <code>de</code>, <code>un</code>).</dd>
@@ -73,9 +75,9 @@
       <dt>Same hand (SHU)</dt><dd>Pairs typed by one hand, including repeated keys (e.g., <code>tt</code>) and same-finger pairs (e.g., <code>er</code>, <code>ec</code>, <code>ex</code>).</dd>
       <dt>Keystrokes per hand stroke</dt><dd>Average keystrokes typed by one hand before switching.</dd>
       <dt>Middle columns</dt><dd>Share of keystrokes in the two middle columns, which the index fingers must stretch to reach.</dd>
-      <dt>Rolls</dt><dd>Same-hand pairs on different fingers that are not scissors or lateral stretches (e.g., <code>er</code>, <code>re</code>, <code>sd</code>).</dd>
-      <dt>Scissors</dt><dd>Same-hand pairs on adjacent fingers, one on the top row and one on the bottom row (e.g., <code>ex</code>, <code>be</code>).</dd>
-      <dt>Lateral stretches</dt><dd>Same-hand pairs where the index and middle fingers are 1.75+ keys apart sideways (e.g., <code>te</code>, <code>ge</code>).</dd>
+      <dt>Rolls in / out</dt><dd>Same-hand pairs on different fingers that are not scissors or lateral stretches. In moves toward the index finger (e.g., <code>er</code>, <code>sd</code>); out moves away from it (e.g., <code>re</code>, <code>ds</code>).</dd>
+      <dt>Scissors</dt><dd>Same-hand pairs in adjacent columns, one on the top row and one on the bottom row (e.g., <code>ex</code>, <code>wc</code>).</dd>
+      <dt>Lateral stretches</dt><dd>Same-hand pairs of the middle and index fingers two columns apart, in columns 3 and 5 or 6 and 8, counting from the left pinky as column 1 (e.g., <code>be</code>, <code>ge</code>, <code>te</code>, <code>yi</code>).</dd>
       <dt>Avg key strain</dt><dd>Average key grade of the typed keys, 1 to 5. Lower is better.</dd>
     </dl>
 
@@ -90,10 +92,11 @@
     <p>Each shows the share of keystrokes. Fingers run left pinky to right pinky (P, R, M, I = pinky, ring, middle, index).</p>
 
     <h2>Top pairs</h2>
-    <p>Each list shows the 10 most frequent pairs. &crarr; is Enter.</p>
+    <p>The table shows the 10 most frequent pairs in each column, with their share of all pairs. &crarr; is Enter.</p>
     <dl>
-      <dt>Top same-finger pairs</dt><dd>Only pairs typed by one finger on two different keys, such as <code>ec</code> or <code>un</code>. These are the pairs counted by Same finger (SFU).</dd>
-      <dt>Top pairs</dt><dd>The most frequent pairs of any kind: same finger, rolls, scissors, other same-hand pairs, and pairs that alternate hands.</dd>
+      <dt>All pairs</dt><dd>The most frequent pairs of any kind, including pairs that alternate hands.</dd>
+      <dt>Same finger</dt><dd>Only pairs typed by one finger on two different keys, such as <code>ec</code> or <code>un</code>. These are the pairs counted by Same finger (SFU).</dd>
+      <dt>Inward rolls, outward rolls, scissors, lateral stretches</dt><dd>The most frequent pairs of each kind, as defined above.</dd>
     </dl>
   </div>
 </dialog>

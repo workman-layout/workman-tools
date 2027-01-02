@@ -37,6 +37,36 @@ func (k Key) Hand() fingers.Hand { return k.Finger.Hand() }
 // (T G B on the left, Y H N on the right, plus 5 and 6 on the number row).
 func (k Key) MiddleColumn() bool { return k.Middle }
 
+// Column is the key's physical column from 1 to 10, left to right: 1 to 5 on
+// the left hand (pinky, ring, middle, index, and the inner index column T G B)
+// and 6 to 10 on the right (inner index Y H N, index, middle, ring, and pinky).
+// Keys beyond the pinky keys belong to the pinky column.
+func (k Key) Column() int {
+	switch k.Finger {
+	case fingers.LeftPinky:
+		return 1
+	case fingers.LeftRing:
+		return 2
+	case fingers.LeftMiddle:
+		return 3
+	case fingers.LeftIndex:
+		if k.Middle {
+			return 5
+		}
+		return 4
+	case fingers.RightIndex:
+		if k.Middle {
+			return 6
+		}
+		return 7
+	case fingers.RightMiddle:
+		return 8
+	case fingers.RightRing:
+		return 9
+	}
+	return 10
+}
+
 // SpaceID and EnterID are the physical key IDs of Space and Enter.
 const (
 	SpaceID = "Space"

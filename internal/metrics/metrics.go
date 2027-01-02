@@ -2,7 +2,6 @@
 package metrics
 
 import (
-	"math"
 	"sort"
 
 	"github.com/workman-layout/workman-tools/internal/grades"
@@ -29,9 +28,10 @@ type Metrics struct {
 	RepeatKey   int // pairs that press the same key twice
 	SameHand    int // pairs on the same hand (includes SameFinger, and RepeatKey unless Settings.RepeatsSameHand is off)
 	HandStrokes int // maximal same-hand runs
-	Rolls       int // same-hand pairs on different fingers that are neither scissors nor lateral stretches
-	Scissors    int // same-hand pairs on adjacent fingers two rows apart (see Classify)
-	LSB         int // lateral stretch bigrams: index and middle finger keys at least LSBMinDX apart
+	RollsIn     int // same-hand pairs on different fingers, toward the index finger, that are neither scissors nor lateral stretches
+	RollsOut    int // the same, away from the index finger
+	Scissors    int // same-hand pairs in adjacent columns, top row to bottom row (see Classify)
+	LSB         int // lateral stretch bigrams: middle-index pairs in columns 3 and 5, or 6 and 8
 
 	Finger [fingers.Count]int
 	Hand   [2]int
@@ -168,8 +168,10 @@ func (a *Accumulator) Metrics(c sim.Counts) Metrics {
 				} else {
 					m.SameHand += v
 					switch Classify(p, k) {
-					case PairRoll:
-						m.Rolls += v
+					case PairRollIn:
+						m.RollsIn += v
+					case PairRollOut:
+						m.RollsOut += v
 					case PairScissor:
 						m.Scissors += v
 					case PairLSB:
@@ -215,7 +217,8 @@ func (m *Metrics) Add(o Metrics) {
 	m.RepeatKey += o.RepeatKey
 	m.SameHand += o.SameHand
 	m.HandStrokes += o.HandStrokes
-	m.Rolls += o.Rolls
+	m.RollsIn += o.RollsIn
+	m.RollsOut += o.RollsOut
 	m.Scissors += o.Scissors
 	m.LSB += o.LSB
 	for i := range m.Finger {
@@ -267,15 +270,18 @@ func (m Metrics) pairDen() int {
 	return m.Pairs
 }
 
-// SFUPct is same-finger pairs (different keys) as a share of pairs (of
-// keystrokes under PerKeystroke).
-func (m Metrics) SFUPct() float64 { return pct(m.SameFinger, m.pairDen()) }
+// SFUPct is same-finger pairs (different keys) as a share of total keystrokes,
+// including spaces.
+func (m Metrics) SFUPct() float64 { return pct(m.SameFinger, m.TotalKeys()) }
 
 // SHUPct is same-hand pairs (different keys) as a share of pairs.
 func (m Metrics) SHUPct() float64 { return pct(m.SameHand, m.pairDen()) }
 
-// RollPct is rolls as a share of pairs.
-func (m Metrics) RollPct() float64 { return pct(m.Rolls, m.pairDen()) }
+// RollInPct is inward rolls (toward the index finger) as a share of pairs.
+func (m Metrics) RollInPct() float64 { return pct(m.RollsIn, m.pairDen()) }
+
+// RollOutPct is outward rolls (away from the index finger) as a share of pairs.
+func (m Metrics) RollOutPct() float64 { return pct(m.RollsOut, m.pairDen()) }
 
 // ScissorPct is scissor pairs as a share of pairs.
 func (m Metrics) ScissorPct() float64 { return pct(m.Scissors, m.pairDen()) }
@@ -317,53 +323,56 @@ func (m Metrics) KeystrokesPerSFU() float64 {
 	if m.SameFinger == 0 {
 		return 0
 	}
-	return float64(m.Keystrokes) / float64(m.SameFinger)
+	return float64(m.TotalKeys()) / float64(m.SameFinger)
 }
 
 // PairKind classifies a pair of different keys.
 type PairKind int
 
 const (
-	PairOther   PairKind = iota // different hands, same finger, or a repeated key
-	PairRoll                    // same hand, different fingers, comfortable
-	PairScissor                 // adjacent fingers, rows two apart
-	PairLSB                     // index and middle finger stretched sideways
+	PairOther   PairKind = iota // different hands, same finger, a repeated key, or a number row key
+	PairRollIn                  // same hand, different fingers, toward the index finger, comfortable
+	PairRollOut                 // same hand, different fingers, away from the index finger, comfortable
+	PairScissor                 // adjacent columns, top row to bottom row
+	PairLSB                     // middle and index fingers in columns 3 and 5, or 6 and 8
 )
 
-// LSBMinDX is the smallest horizontal distance, in key units, between an index
-// finger key and a middle finger key on the same hand for the pair to count as
-// a lateral stretch. Typical neighbors are 0.75 to 1.25 units apart.
-const LSBMinDX = 1.75
-
-// Classify sorts a pair of consecutive keys into a PairKind. A pair is counted
-// once: scissors take precedence over lateral stretches, and both over rolls.
-// Pairs that touch the number row are never scissors or stretches, because
-// that row is not part of normal typing. Direction (inward or outward) is not
-// distinguished.
+// Classify sorts a pair of consecutive keys into a PairKind. All kinds are
+// same-hand pairs on different fingers (see keymodel.Key.Column for columns).
+// Pairs that touch the number row are PairOther, because that row is not part
+// of normal typing. They still count toward finger usage, travel, and same-hand
+// and same-finger pairs.
+//
+// A scissor is a pair in adjacent columns, one on the top row and one on the
+// bottom row. A lateral stretch (as in Cyanophage) is a middle-index pair in
+// columns 3 and 5, or 6 and 8, on any rows. The two never overlap. Every other
+// pair is a roll, inward when it moves toward the index finger and outward otherwise.
 func Classify(a, b keymodel.Key) PairKind {
 	if a.ID == b.ID || a.Hand() != b.Hand() || a.Finger == b.Finger {
 		return PairOther
 	}
-	if a.Row != keymodel.RowNumber && b.Row != keymodel.RowNumber {
-		df := a.Finger - b.Finger
-		if df == 1 || df == -1 {
-			dr := a.Row - b.Row
-			if dr == 2 || dr == -2 {
-				return PairScissor
-			}
-		}
-		if isIndexMiddle(a.Finger, b.Finger) && math.Abs(a.X-b.X) >= LSBMinDX {
-			return PairLSB
-		}
+	if a.Row == keymodel.RowNumber || b.Row == keymodel.RowNumber {
+		return PairOther
 	}
-	return PairRoll
-}
-
-func isIndexMiddle(f, g fingers.Finger) bool {
-	pair := func(x, y fingers.Finger) bool {
-		return (f == x && g == y) || (f == y && g == x)
+	dc := a.Column() - b.Column()
+	if dc < 0 {
+		dc = -dc
 	}
-	return pair(fingers.LeftIndex, fingers.LeftMiddle) || pair(fingers.RightIndex, fingers.RightMiddle)
+	lo := a.Column()
+	if b.Column() < lo {
+		lo = b.Column()
+	}
+	switch {
+	case dc == 2 && (lo == 3 || lo == 6):
+		return PairLSB
+	case dc <= 1 && ((a.Row == keymodel.RowTop && b.Row == keymodel.RowBottom) ||
+		(a.Row == keymodel.RowBottom && b.Row == keymodel.RowTop)):
+		return PairScissor
+	}
+	if (a.Hand() == fingers.Left) == (b.Finger > a.Finger) {
+		return PairRollIn
+	}
+	return PairRollOut
 }
 
 // Bigram is a counted ordered key pair with its finger relationship.
@@ -372,6 +381,10 @@ type Bigram struct {
 	Count      int
 	SameFinger bool // same finger on different keys
 	SameHand   bool
+	RollIn     bool
+	RollOut    bool
+	Scissor    bool
+	LSB        bool
 }
 
 // TopBigrams returns the n most frequent bigrams (all when n <= 0), ordered by
@@ -386,6 +399,16 @@ func (m Metrics) TopBigrams(b *keymodel.Board, n int, only func(Bigram) bool) []
 			From: k[0], To: k[1], Count: c,
 			SameFinger: from.Finger == to.Finger && k[0] != k[1],
 			SameHand:   from.Hand() == to.Hand(),
+		}
+		switch Classify(from, to) {
+		case PairRollIn:
+			bg.RollIn = true
+		case PairRollOut:
+			bg.RollOut = true
+		case PairScissor:
+			bg.Scissor = true
+		case PairLSB:
+			bg.LSB = true
 		}
 		if only == nil || only(bg) {
 			out = append(out, bg)

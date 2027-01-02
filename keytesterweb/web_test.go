@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/workman-layout/workman-tools/internal/corpus"
 	"github.com/workman-layout/workman-tools/internal/keygeom"
 	"github.com/workman-layout/workman-tools/internal/keymodel"
 	"github.com/workman-layout/workman-tools/internal/keymodel/settings"
@@ -87,7 +88,7 @@ func TestMetricsMatchesAnalyze(t *testing.T) {
 	}
 	cfg := settings.Default()
 	l, _ := layout.Builtin("colemak")
-	want := metrics.Stream(text, sim.CommonSet(l), l, keymodel.New(cfg))
+	want := metrics.Stream(corpus.Unwrap(text), sim.CommonSet(l), l, keymodel.New(cfg))
 	if got.Keystrokes != want.Keystrokes || got.Spaces != want.Spaces || got.Pairs != want.Pairs {
 		t.Errorf("counts = %d/%d/%d, want %d/%d/%d", got.Keystrokes, got.Spaces, got.Pairs, want.Keystrokes, want.Spaces, want.Pairs)
 	}
@@ -110,7 +111,8 @@ func TestMetricsEmptyText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.TotalKeys != 0 || r.Keys == nil || r.Bigrams == nil || r.SameFingerBigrams == nil {
+	if r.TotalKeys != 0 || r.Keys == nil || r.Bigrams == nil || r.SameFingerBigrams == nil ||
+		r.RollInBigrams == nil || r.RollOutBigrams == nil || r.ScissorBigrams == nil || r.LSBBigrams == nil {
 		t.Errorf("empty text: %+v", r)
 	}
 	if _, err := json.Marshal(r); err != nil {

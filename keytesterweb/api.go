@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/workman-layout/workman-tools/internal/charmap"
+	"github.com/workman-layout/workman-tools/internal/corpus"
 	"github.com/workman-layout/workman-tools/internal/grades"
 	"github.com/workman-layout/workman-tools/internal/keygeom"
 	"github.com/workman-layout/workman-tools/internal/keymodel"
@@ -201,6 +202,12 @@ type MetricsResponse struct {
 	Keys map[string]int `json:"keys"`
 	// SameFingerBigrams are the most frequent same-finger pairs.
 	SameFingerBigrams []BigramStat `json:"sameFingerBigrams"`
+	// RollInBigrams, RollOutBigrams, ScissorBigrams, and LSBBigrams are the
+	// most frequent pairs of each kind.
+	RollInBigrams  []BigramStat `json:"rollInBigrams"`
+	RollOutBigrams []BigramStat `json:"rollOutBigrams"`
+	ScissorBigrams []BigramStat `json:"scissorBigrams"`
+	LSBBigrams     []BigramStat `json:"lsbBigrams"`
 	// Bigrams are the most frequent pairs of any kind.
 	Bigrams []BigramStat `json:"bigrams"`
 }
@@ -251,23 +258,24 @@ func Metrics(req MetricsRequest) (MetricsResponse, error) {
 		return MetricsResponse{}, err
 	}
 	board, l := s.board, s.layout
-	m := metrics.Stream(req.Text, s.set, l, board)
+	m := metrics.Stream(corpus.Unwrap(req.Text), s.set, l, board)
 
-	pct := func(name string, v float64) Stat { return Stat{Name: name, Value: v, Unit: "%", Digits: 1} }
+	pct := func(name string, v float64) Stat { return Stat{Name: name, Value: v, Unit: "%", Digits: 2} }
 	r := MetricsResponse{
 		TotalKeys: m.TotalKeys(), Keystrokes: m.Keystrokes, Spaces: m.Spaces, Ignored: m.Ignored, Pairs: m.Pairs,
 		Keys: m.Keys,
 		Stats: []Stat{
-			{Name: "Finger travel", Value: m.TravelM, Unit: "m", Digits: 1, Better: "lower"},
-			{Name: "Same finger (SFU)", Value: m.SFUPct(), Unit: "%", Digits: 1, Better: "lower"},
-			{Name: "Keystrokes per SFU", Value: m.KeystrokesPerSFU(), Digits: 1, Better: "higher"},
-			{Name: "Same hand (SHU)", Value: m.SHUPct(), Unit: "%", Digits: 1},
-			{Name: "Keystrokes per hand stroke", Value: m.MeanHandRun(), Digits: 1},
-			{Name: "Middle columns", Value: m.MiddlePct(), Unit: "%", Digits: 1, Better: "lower"},
-			{Name: "Rolls", Value: m.RollPct(), Unit: "%", Digits: 1, Better: "higher"},
-			{Name: "Scissors", Value: m.ScissorPct(), Unit: "%", Digits: 1, Better: "lower"},
-			{Name: "Lateral stretches", Value: m.LSBPct(), Unit: "%", Digits: 1, Better: "lower"},
-			{Name: "Avg key strain (1-5)", Value: m.AvgStrain(), Digits: 1, Better: "lower"},
+			{Name: "Finger travel", Value: m.TravelM, Unit: "m", Digits: 2, Better: "lower"},
+			{Name: "Same finger (SFU)", Value: m.SFUPct(), Unit: "%", Digits: 2, Better: "lower"},
+			{Name: "Keystrokes per SFU", Value: m.KeystrokesPerSFU(), Digits: 2, Better: "higher"},
+			{Name: "Same hand (SHU)", Value: m.SHUPct(), Unit: "%", Digits: 2},
+			{Name: "Keystrokes per hand stroke", Value: m.MeanHandRun(), Digits: 2},
+			{Name: "Middle columns", Value: m.MiddlePct(), Unit: "%", Digits: 2, Better: "lower"},
+			{Name: "Rolls in", Value: m.RollInPct(), Unit: "%", Digits: 2, Better: "higher"},
+			{Name: "Rolls out", Value: m.RollOutPct(), Unit: "%", Digits: 2, Better: "higher"},
+			{Name: "Scissors", Value: m.ScissorPct(), Unit: "%", Digits: 2, Better: "lower"},
+			{Name: "Lateral stretches", Value: m.LSBPct(), Unit: "%", Digits: 2, Better: "lower"},
+			{Name: "Avg key strain (1-5)", Value: m.AvgStrain(), Digits: 2, Better: "lower"},
 		},
 		Hands: []Stat{pct("Left hand", m.HandPct(fingers.Left)), pct("Right hand", m.HandPct(fingers.Right))},
 		Rows: []Stat{
@@ -277,6 +285,10 @@ func Metrics(req MetricsRequest) (MetricsResponse, error) {
 			pct("Bottom row", m.RowPct(keymodel.RowBottom)),
 		},
 		SameFingerBigrams: bigramStats(m, board, l, func(b metrics.Bigram) bool { return b.SameFinger }),
+		RollInBigrams:     bigramStats(m, board, l, func(b metrics.Bigram) bool { return b.RollIn }),
+		RollOutBigrams:    bigramStats(m, board, l, func(b metrics.Bigram) bool { return b.RollOut }),
+		ScissorBigrams:    bigramStats(m, board, l, func(b metrics.Bigram) bool { return b.Scissor }),
+		LSBBigrams:        bigramStats(m, board, l, func(b metrics.Bigram) bool { return b.LSB }),
 		Bigrams:           bigramStats(m, board, l, nil),
 	}
 	if r.Keys == nil {
