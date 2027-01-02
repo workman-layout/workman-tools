@@ -81,12 +81,20 @@ type Settings struct {
 	// adjacent. The old applet did. Otherwise a skipped character ends the run
 	// like a space does.
 	PairsSpanSkipped bool
+	// Unwrap undoes hard line wrapping in the text before it is typed (see
+	// package corpus). Otherwise every line break is an Enter keystroke, as in
+	// the old applet.
+	Unwrap bool
+	// SFUIncludesSpaces divides the same-finger rate (and keystrokes per SFU)
+	// by all keystrokes, spaces included, as Cyanophage's analyzer does.
+	// Otherwise it divides like the other pair rates.
+	SFUIncludesSpaces bool
 }
 
 // Default is keytester's own model: 3/4 inch pitch, distances between key
 // centers on the ANSI board, Enter 2.625 units from the semicolon, B on
 // the left index finger, ANSI, curly quotes typed as straight quotes, em
-// dashes skipped, and pair rates divided by pairs.
+// dashes skipped, pair rates divided by pairs, and line wrapping undone.
 func Default() Settings {
 	return Settings{
 		Name:        "default",
@@ -99,6 +107,7 @@ func Default() Settings {
 		PairRates:   RatePerPair,
 
 		RepeatsSameHand: true,
+		Unwrap:          true,
 	}
 }
 
@@ -106,7 +115,7 @@ func Default() Settings {
 // page's image: 18 mm pitch, distances between
 // top-left corners on its own board (pixel stagger, backslash on the number
 // row), Enter 2 units from the semicolon, and every non-ASCII character (curly quotes,
-// em dashes) skipped. Pair rates divide by keystrokes, not pairs.
+// em dashes) skipped. Pair rates divide by keystrokes, not pairs, and line breaks are kept as Enter.
 func Compat() Settings {
 	return Settings{
 		Name:        "compat",
@@ -120,6 +129,13 @@ func Compat() Settings {
 
 		PairsSpanSkipped: true,
 	}
+}
+
+// WithSFUSpaces returns s with the same-finger rate counting spaces in its
+// denominator (Cyanophage's convention).
+func (s Settings) WithSFUSpaces() Settings {
+	s.SFUIncludesSpaces = true
+	return s
 }
 
 // WithKeyboard returns s on the named board (ansi, iso, applet, or ortho). On

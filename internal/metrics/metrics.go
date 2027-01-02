@@ -18,6 +18,8 @@ type Metrics struct {
 	// PerKeystroke makes the pair rates (SFU, SHU, rolls, scissors, LSB)
 	// divide by Keystrokes, as the old applet did. Otherwise they divide by Pairs.
 	PerKeystroke bool
+	// SFUSpaces makes SFU divide by total keystrokes, spaces included.
+	SFUSpaces bool
 
 	Keystrokes int // analyzed keystrokes (not counting spaces)
 	Spaces     int // space keystrokes
@@ -103,6 +105,7 @@ func (a *Accumulator) Metrics(c sim.Counts) Metrics {
 	b := a.b
 	m.Keystrokes, m.Spaces, m.Ignored = c.Typed, c.Spaces, c.Ignored
 	m.PerKeystroke = b.Settings.PairRates == settings.RatePerKeystroke
+	m.SFUSpaces = b.Settings.SFUIncludesSpaces
 	n := len(a.keys)
 	m.Keys = make(map[string]int)
 	m.Bigrams = make(map[[2]string]int)
@@ -209,6 +212,7 @@ func Compute(res sim.Result, b *keymodel.Board) Metrics {
 // Add folds o into m.
 func (m *Metrics) Add(o Metrics) {
 	m.PerKeystroke = m.PerKeystroke || o.PerKeystroke
+	m.SFUSpaces = m.SFUSpaces || o.SFUSpaces
 	m.Keystrokes += o.Keystrokes
 	m.Spaces += o.Spaces
 	m.Ignored += o.Ignored
@@ -270,9 +274,19 @@ func (m Metrics) pairDen() int {
 	return m.Pairs
 }
 
-// SFUPct is same-finger pairs (different keys) as a share of total keystrokes,
-// including spaces.
-func (m Metrics) SFUPct() float64 { return pct(m.SameFinger, m.TotalKeys()) }
+// sfuDen is the denominator of SFU: total keystrokes including spaces when
+// SFUSpaces is set, otherwise the pair rate denominator.
+func (m Metrics) sfuDen() int {
+	if m.SFUSpaces {
+		return m.TotalKeys()
+	}
+	return m.pairDen()
+}
+
+// SFUPct is same-finger pairs (different keys) as a share of pairs (of
+// keystrokes under PerKeystroke, or of total keystrokes including spaces under
+// SFUSpaces).
+func (m Metrics) SFUPct() float64 { return pct(m.SameFinger, m.sfuDen()) }
 
 // SHUPct is same-hand pairs (different keys) as a share of pairs.
 func (m Metrics) SHUPct() float64 { return pct(m.SameHand, m.pairDen()) }
@@ -323,7 +337,10 @@ func (m Metrics) KeystrokesPerSFU() float64 {
 	if m.SameFinger == 0 {
 		return 0
 	}
-	return float64(m.TotalKeys()) / float64(m.SameFinger)
+	if m.SFUSpaces {
+		return float64(m.TotalKeys()) / float64(m.SameFinger)
+	}
+	return float64(m.Keystrokes) / float64(m.SameFinger)
 }
 
 // PairKind classifies a pair of different keys.

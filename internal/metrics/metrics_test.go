@@ -39,12 +39,29 @@ func TestSFUFuelWorkman(t *testing.T) {
 	if m.Keystrokes != 4 || m.Pairs != 3 || m.SameFinger != 1 {
 		t.Errorf("%+v", m)
 	}
-	if !near(m.SFUPct(), 25) || !near(m.KeystrokesPerSFU(), 4) {
+	if !near(m.SFUPct(), 100.0/3) || !near(m.KeystrokesPerSFU(), 4) {
 		t.Errorf("SFU %v per %v", m.SFUPct(), m.KeystrokesPerSFU())
 	}
 }
 
-// Under compat, pair rates (except SFU) divide by keystrokes, as the old applet did. A
+// With SFUIncludesSpaces, SFU divides by total keystrokes, spaces included.
+func TestSFUIncludesSpaces(t *testing.T) {
+	cfg := settings.Default().WithSFUSpaces()
+	b := keymodel.New(cfg)
+	l, err := layout.Builtin("qwerty")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := Compute(sim.Type("ed ed ed", sim.CommonSet(l), l, b), b)
+	if !near(m.SFUPct(), 37.5) || !near(m.KeystrokesPerSFU(), 8.0/3) {
+		t.Errorf("SFU %v per %v", m.SFUPct(), m.KeystrokesPerSFU())
+	}
+	if m := run(t, "qwerty", "ed ed ed"); !near(m.SFUPct(), 100) {
+		t.Errorf("default SFU %v, want 100", m.SFUPct())
+	}
+}
+
+// Under compat, pair rates divide by keystrokes, as the old applet did. A
 // text where every pair is same-hand or same-finger shows the difference.
 func TestPairRatesDenominator(t *testing.T) {
 	cb := keymodel.New(settings.Compat())
@@ -59,9 +76,8 @@ func TestPairRatesDenominator(t *testing.T) {
 	}{
 		{"asdf asdf asdf", 100, 75, false},
 		{"as as as", 100, 50, false},
-		// SFU always divides by total keystrokes, spaces included.
-		{"edcd edcd edcd", 100 * 9.0 / 14, 100 * 9.0 / 14, true},
-		{"ed ed ed", 37.5, 37.5, true},
+		{"edcd edcd edcd", 100, 75, true},
+		{"ed ed ed", 100, 50, true},
 	} {
 		def := run(t, "qwerty", c.text)
 		old := Compute(sim.Type(c.text, sim.CommonSet(l), l, cb), cb)

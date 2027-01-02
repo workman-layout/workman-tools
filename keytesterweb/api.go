@@ -221,6 +221,7 @@ type setup struct {
 	board  *keymodel.Board
 	layout *layout.Layout
 	set    map[rune]bool
+	unwrap bool
 }
 
 var (
@@ -245,7 +246,7 @@ func setupFor(d Defaults) (*setup, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &setup{board: keymodel.New(cfg), layout: l, set: sim.CommonSet(l)}
+	s := &setup{board: keymodel.New(cfg), layout: l, set: sim.CommonSet(l), unwrap: cfg.Unwrap}
 	setupCache[d] = s
 	return s, nil
 }
@@ -258,7 +259,11 @@ func Metrics(req MetricsRequest) (MetricsResponse, error) {
 		return MetricsResponse{}, err
 	}
 	board, l := s.board, s.layout
-	m := metrics.Stream(corpus.Unwrap(req.Text), s.set, l, board)
+	text := req.Text
+	if s.unwrap {
+		text = corpus.Unwrap(text)
+	}
+	m := metrics.Stream(text, s.set, l, board)
 
 	pct := func(name string, v float64) Stat { return Stat{Name: name, Value: v, Unit: "%", Digits: 2} }
 	r := MetricsResponse{

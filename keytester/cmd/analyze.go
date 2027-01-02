@@ -72,6 +72,7 @@ type inputs struct {
 	set     map[rune]bool
 	paths   []string
 	stderr  io.Writer
+	unwrap  bool // undo hard line wrapping (settings.Unwrap)
 }
 
 // load parses the common flags. It returns nil and an exit code on failure.
@@ -91,7 +92,7 @@ func load(layoutsArg, textsArg, settingsArg, keyboardArg string, stderr io.Write
 			return nil, 2
 		}
 	}
-	in := &inputs{stderr: stderr}
+	in := &inputs{stderr: stderr, unwrap: cfg.Unwrap}
 	names := strings.Split(layoutsArg, ",")
 	if strings.TrimSpace(layoutsArg) == "all" {
 		names = allLayouts
@@ -123,7 +124,10 @@ func (in *inputs) compute(each func(path string, cols []report.Column)) ([]metri
 			fmt.Fprintln(in.stderr, "keytester:", err)
 			return nil, false
 		}
-		body := corpus.Unwrap(string(data))
+		body := string(data)
+		if in.unwrap {
+			body = corpus.Unwrap(body)
+		}
 		cols := make([]report.Column, len(in.layouts))
 		for i, l := range in.layouts {
 			m := metrics.Stream(body, in.set, l, in.board)
